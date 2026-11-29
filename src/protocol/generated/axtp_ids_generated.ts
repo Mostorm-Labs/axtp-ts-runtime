@@ -373,6 +373,7 @@ export enum ErrorCode {
   LicenseIdentityInvalid = 0x7001,
   LicenseDeviceNotFound = 0x7002,
   LicenseCredentialStale = 0x7003,
+  LicenseDeviceDisabled = 0x7004,
   LegacyCmdUnmapped = 0x7F01,
   LegacyStatusUnmapped = 0x7F02,
   LegacyPayloadInvalid = 0x7F03,

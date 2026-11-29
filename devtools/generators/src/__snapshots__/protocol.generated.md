@@ -2745,7 +2745,7 @@ Register the device subject from the dual-form connection identity (idempotent);
 - Encodings: `json`
 - Required Capabilities: `license.registration`
 - Possible Events: `None`
-- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `UNAVAILABLE`, `LICENSE_IDENTITY_INVALID`
+- Possible Errors: `SUCCESS`, `INTERNAL_ERROR`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_DISABLED`
 
 #### Request Fields
 
@@ -2777,7 +2777,7 @@ Report an install/export/reject receipt for a delivery attempt; accepted only wh
 - Encodings: `json`
 - Required Capabilities: `license.credentialDelivery`
 - Possible Events: `None`
-- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`
+- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `INTERNAL_ERROR`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`, `LICENSE_DEVICE_DISABLED`
 
 #### Request Fields
 
@@ -2785,7 +2785,7 @@ Type: `ReportReceiptParams`
 
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
-| deviceId | String | 0x01 | Connection addressing key current self-reported value (registered form, axldev_ prefix); cross-validated against the connection identity. | maxLength=40 | N/A |
+| deviceId | String | 0x01 | Platform-assigned device identifier (^axldev_[0-9a-f]{32}$), filled with the same value regardless of which key currently addresses the connection. The platform cross-validates that it resolves to the same device subject as the connection's self-reported identity. | maxLength=40 | N/A |
 | credentialId | String | 0x02 | Credential artifact the receipt refers to. | maxLength=36 | N/A |
 | outcome | Enum | 0x03 | Install confirmation, offline export record, or rejection. | enum=INSTALLED/EXPORTED/REJECTED | N/A |
 | ?errorCode | String | 0x04 | Required when outcome is REJECTED; currently the only rejection cause is LICENSE_CREDENTIAL_STALE. | maxLength=64 | Omit if not used. |
@@ -2813,7 +2813,7 @@ Pull-channel reconciliation on device online/reconnect; compares the held creden
 - Encodings: `json`
 - Required Capabilities: `license.reconciliation`
 - Possible Events: `None`
-- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `NOT_FOUND`, `LICENSE_DEVICE_NOT_FOUND`
+- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `INTERNAL_ERROR`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`, `LICENSE_CREDENTIAL_STALE`, `LICENSE_DEVICE_DISABLED`
 
 #### Request Fields
 
@@ -2821,7 +2821,7 @@ Type: `ReconcileParams`
 
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
-| deviceId | String | 0x01 | Connection addressing key current self-reported value (registered form, axldev_ prefix); filled with the current self-reported value also when the platform addresses via the identity fallback. | maxLength=40 | N/A |
+| deviceId | String | 0x01 | Platform-assigned device identifier (^axldev_[0-9a-f]{32}$), filled with the same value regardless of which key currently addresses the connection. The platform cross-validates that it resolves to the same device subject as the connection's self-reported identity. | maxLength=40 | N/A |
 | ?version | LicenseVersionPair | 0x02 | Device-held version pair; omitted entirely when the device holds no credential. | None | Omit if not used. |
 
 #### Response Fields
@@ -2865,7 +2865,7 @@ Type: `DeliverCredentialResult`
 
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
-| accepted | Boolean | 0x01 | True after signature verification, identity matching, and atomic install succeed. | None | N/A |
+| accepted | Boolean | 0x01 | True after signature verification, identity matching, and atomic install succeed; a credential whose version equals the held version is installed again and accepted (idempotent reinstall), and only a strictly lower version is rejected. | None | N/A |
 | ?errorCode | String | 0x02 | Required when accepted is false; currently the only rejection cause is LICENSE_CREDENTIAL_STALE (anti-rollback). | maxLength=64 | Omit if not used. |
 
 ---
@@ -2890,7 +2890,7 @@ Type: `ResolveCredentialParams`
 
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
-| deviceId | String | 0x01 | Connection addressing key current self-reported value (registered form, axldev_ prefix); the same string as the connection addressing key, also under the platform identity-fallback addressing. | maxLength=40 | N/A |
+| deviceId | String | 0x01 | Platform-assigned device identifier (^axldev_[0-9a-f]{32}$), filled with the same value regardless of which key currently addresses the connection. The platform cross-validates that it resolves to the same device subject as the connection's self-reported identity. | maxLength=40 | N/A |
 
 #### Response Fields
 
@@ -7983,9 +7983,10 @@ Bounded runtime statistics for a video stream.
 | 0x1406 | SEC_SIGNATURE_INVALID | auth | error | No | draft | Signature is invalid. |
 | 0x1407 | SEC_CERT_INVALID | auth | error | No | draft | Certificate is invalid. |
 | 0x1408 | SEC_TOKEN_EXPIRED | auth | error | No | draft | Security token expired. |
-| 0x7001 | LICENSE_IDENTITY_INVALID | vendor | error | No | draft | License registration identity adoption failed — the dual-form patterns (unregistered identity_value ^[0-9a-f]{128}$ or platform-assigned deviceId ^axldev_[0-9a-f]{32}$) both fail to match, or the identity_value is already mapped to another subject; terminal error, the device must rebuild its local identity before retrying. Used by the license business domain. |
+| 0x7001 | LICENSE_IDENTITY_INVALID | vendor | error | No | draft | License identity could not be adopted. Cases and device handling — (a) the self-reported value matches neither the identity_value pattern ^[0-9a-f]{128}$ nor the deviceId pattern ^axldev_[0-9a-f]{32}$, which is terminal, so the device rebuilds the local identity and retries; (b) the self-reported deviceId is unknown to the platform, so the device drops the stored deviceId reference and re-registers via the identity_value, keeping the local identity; (c) on reconcile or reportReceipt the request deviceId and the connection identity do not resolve to the same device subject, so the device re-runs registerIdentity to obtain the deviceId, keeping the local identity and the installed credential; (d) the identity_value is already mapped to a non-device subject or the deviceId is already taken by a non-device subject, a platform-side data error. Used by the license business domain. |
 | 0x7002 | LICENSE_DEVICE_NOT_FOUND | vendor | error | No | draft | License subject not found for the given deviceId. Used by the license business domain. |
-| 0x7003 | LICENSE_CREDENTIAL_STALE | vendor | error | No | draft | Credential version is below the device high-water mark (anti-rollback) or signature verification failed. Used by the license business domain. |
+| 0x7003 | LICENSE_CREDENTIAL_STALE | vendor | error | No | draft | Credential version is below the device high-water mark (anti-rollback) or signature verification failed. Also returned by license.reconcile when the device-reported version is ahead of the ledger — the device keeps its current credential and waits, and the platform does not deliver in this state. Used by the license business domain. |
+| 0x7004 | LICENSE_DEVICE_DISABLED | vendor | warning | Yes | draft | The device subject is disabled by the platform, which is a recoverable state — the device keeps its local identity, registration reference, and installed credential, retries with backoff, and regains access once the platform re-enables the device. Used by the license business domain. |
 | 0x7F01 | LEGACY_CMD_UNMAPPED | legacy | error | No | stable | Legacy CmdValue is not mapped to an AXTP method. |
 | 0x7F02 | LEGACY_STATUS_UNMAPPED | legacy | error | No | stable | Legacy status is not mapped to an AXTP ErrorCode. |
 | 0x7F03 | LEGACY_PAYLOAD_INVALID | legacy | error | No | stable | Legacy payload is invalid. |
