@@ -3,9 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { emitProtocolDocs } from "./emitters/index.js";
+import { GeneratorError } from "./errors.js";
 import { buildProtocolDefinition } from "./protocolBuilder.js";
 import { loadProtocolDocs, validateProtocolDocsConsistency } from "./protocolDocsValidator.js";
-import { loadProtocolDefinition } from "./protocolLoader.js";
+import { loadProtocolDefinition, loadProtocolDefinitionFromRaw } from "./protocolLoader.js";
 import type { ProtocolModel } from "./protocolModel.js";
 import { validateProtocolDefinition } from "./protocolValidator.js";
 import { loadProtocolSources } from "./sourceLoader.js";
@@ -15,6 +16,31 @@ const repoRoot = process.env.AXTP_SPEC_PATH ?? path.resolve("../../third_party/a
 
 function cloneModel(model: ProtocolModel): ProtocolModel {
   return structuredClone(model);
+}
+
+// Runs `fn` and returns the caught error's GeneratorError code, or undefined
+// when `fn` does not throw / the error carries no code.
+function throwCode(fn: () => unknown): string | undefined {
+  try {
+    fn();
+  } catch (error) {
+    return (error as GeneratorError).code;
+  }
+  return undefined;
+}
+
+// Markdown table cells escape pipes, so a nullable union renders as `A \| null`.
+function escapedNullable(base: string): string {
+  return `${base} \\| null`;
+}
+
+function launcherUpdatePolicyField(
+  model: ProtocolModel,
+  name: string
+): { nullable?: boolean } | undefined {
+  return model.schemas
+    .find((schema) => schema.name === "LauncherUpdatePolicy")
+    ?.fields.find((field) => field.name === name);
 }
 
 async function loadCurrentProtocol(): Promise<ProtocolModel> {
@@ -566,6 +592,279 @@ describe("protocol definition emitters", () => {
       expect(markdown).not.toContain("## Types Reference");
       await expect(json).toMatchFileSnapshot("./__snapshots__/protocol.generated.json");
       await expect(markdown).toMatchFileSnapshot("./__snapshots__/protocol.generated.md");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("protocol nullable fields", () => {
+  it("loads nullable schedule/conditions via protocolLoader and keeps non-nullable fields undefined", async () => {
+    const model = await loadCurrentProtocol();
+    expect(launcherUpdatePolicyField(model, "schedule")?.nullable).toBe(true);
+    expect(launcherUpdatePolicyField(model, "conditions")?.nullable).toBe(true);
+    expect(launcherUpdatePolicyField(model, "updateMode")?.nullable).toBeUndefined();
+    expect(launcherUpdatePolicyField(model, "channel")?.nullable).toBeUndefined();
+  });
+
+  it("collapses nullable: false to undefined and rejects non-boolean nullable in protocolLoader", async () => {
+    const model = await loadCurrentProtocol();
+    const rawFalse = structuredClone(model.raw as any) as any;
+    const scheduleFalse = rawFalse.schemas.LauncherUpdatePolicy.fields.find(
+      (field: any) => field.name === "schedule"
+    );
+    scheduleFalse.nullable = false;
+    const rebuiltFalse = loadProtocolDefinitionFromRaw(model.specRoot, model.sourcePath, rawFalse);
+    expect(launcherUpdatePolicyField(rebuiltFalse, "schedule")?.nullable).toBeUndefined();
+    expect(launcherUpdatePolicyField(rebuiltFalse, "conditions")?.nullable).toBe(true);
+
+    const rawInvalid = structuredClone(model.raw as any) as any;
+    const scheduleInvalid = rawInvalid.schemas.LauncherUpdatePolicy.fields.find(
+      (field: any) => field.name === "schedule"
+    );
+    scheduleInvalid.nullable = "true";
+    let caught: unknown;
+    try {
+      loadProtocolDefinitionFromRaw(model.specRoot, model.sourcePath, rawInvalid);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(GeneratorError);
+    expect((caught as GeneratorError).code).toBe("AXTP-GEN-1001");
+    expect((caught as GeneratorError).message).toContain("field nullable must be a boolean");
+    expect((caught as GeneratorError).entry).toBe("LauncherUpdatePolicy");
+    expect((caught as GeneratorError).field).toBe("schedule.nullable");
+  });
+
+  it("propagates nullable through protocolBuilder and collapses nullable: false to undefined", async () => {
+    const sources = await loadProtocolSources(repoRoot);
+    const sourceSchema = sources.schemas.find(
+      (schema) => schema.name === "LauncherUpdatePolicy"
+    )!;
+    const sourceField = (name: string) =>
+      sourceSchema.fields.find((field) => field.name === name)!;
+    expect(sourceField("schedule").nullable).toBe(true);
+    expect(sourceField("conditions").nullable).toBe(true);
+    expect(sourceField("updateMode").nullable).toBeUndefined();
+    expect(sourceField("channel").nullable).toBeUndefined();
+
+    const cloned = structuredClone(sources);
+    const clonedSchema = cloned.schemas.find(
+      (schema) => schema.name === "LauncherUpdatePolicy"
+    )!;
+    clonedSchema.fields.find((field) => field.name === "schedule")!.nullable = false;
+    const model = buildProtocolDefinition(cloned);
+    expect(launcherUpdatePolicyField(model, "schedule")?.nullable).toBeUndefined();
+    expect(launcherUpdatePolicyField(model, "conditions")?.nullable).toBe(true);
+    expect(launcherUpdatePolicyField(model, "updateMode")?.nullable).toBeUndefined();
+    expect(launcherUpdatePolicyField(model, "channel")?.nullable).toBeUndefined();
+  });
+
+  it("rejects a non-boolean nullable with AXTP-GEN-1004", async () => {
+    const model = cloneModel(await loadCurrentProtocol());
+    model.schemas.push({
+      name: "NullableProbe",
+      kind: "object",
+      fields: [
+        { fieldId: 0x01, name: "note", type: "string", required: false, nullable: "true" } as any
+      ]
+    });
+    expect(() => validateProtocolDefinition(model)).toThrow(/nullable must be a boolean/);
+    expect(throwCode(() => validateProtocolDefinition(model))).toBe("AXTP-GEN-1004");
+  });
+
+  it("rejects default: null without nullable: true with AXTP-GEN-1004", async () => {
+    const model = cloneModel(await loadCurrentProtocol());
+    model.schemas.push({
+      name: "NullableProbe",
+      kind: "object",
+      fields: [{ fieldId: 0x01, name: "note", type: "string", required: false, default: null }]
+    });
+    expect(() => validateProtocolDefinition(model)).toThrow(
+      /default: null must declare nullable: true/
+    );
+    expect(throwCode(() => validateProtocolDefinition(model))).toBe("AXTP-GEN-1004");
+  });
+
+  it("accepts default: null when nullable: true is declared", async () => {
+    const model = cloneModel(await loadCurrentProtocol());
+    model.schemas.push({
+      name: "NullableProbe",
+      kind: "object",
+      fields: [
+        {
+          fieldId: 0x01,
+          name: "note",
+          type: "string",
+          required: false,
+          nullable: true,
+          default: null
+        }
+      ]
+    });
+    expect(throwCode(() => validateProtocolDefinition(model))).toBeUndefined();
+  });
+
+  it("warns when a TLV method reaches nullable fields across all traversal paths and stays silent for JSON-only methods", async () => {
+    const model = cloneModel(await loadCurrentProtocol());
+    model.schemas.push(
+      {
+        name: "NullableReachabilityRequest",
+        kind: "object",
+        fields: [
+          { fieldId: 0x01, name: "cycle", type: "SelfRefCycle", required: false },
+          {
+            fieldId: 0x02,
+            name: "nested",
+            type: "object",
+            schema: "NestedSchema",
+            required: false
+          },
+          {
+            fieldId: 0x03,
+            name: "typedItems",
+            type: "array",
+            array: { itemType: "ItemTypeSchema" },
+            required: false
+          },
+          {
+            fieldId: 0x04,
+            name: "schemaItems",
+            type: "array",
+            array: { itemSchema: "ItemSchemaEntry" },
+            required: false
+          },
+          {
+            fieldId: 0x05,
+            name: "kind",
+            type: "enum",
+            enumValues: ["alpha"],
+            required: true
+          },
+          {
+            fieldId: 0x06,
+            name: "payload",
+            type: "object",
+            variants: { discriminator: "kind", mapping: { alpha: "VariantAlpha" } },
+            required: false
+          }
+        ]
+      },
+      {
+        name: "SelfRefCycle",
+        kind: "object",
+        fields: [
+          { fieldId: 0x01, name: "child", type: "SelfRefCycle", required: false },
+          { fieldId: 0x02, name: "note", type: "string", required: false, nullable: true }
+        ]
+      },
+      {
+        name: "NestedSchema",
+        kind: "object",
+        fields: [{ fieldId: 0x01, name: "label", type: "string", required: false, nullable: true }]
+      },
+      {
+        name: "ItemTypeSchema",
+        kind: "object",
+        fields: [{ fieldId: 0x01, name: "tag", type: "string", required: false, nullable: true }]
+      },
+      {
+        name: "ItemSchemaEntry",
+        kind: "object",
+        fields: [{ fieldId: 0x01, name: "detail", type: "string", required: false, nullable: true }]
+      },
+      {
+        name: "VariantAlpha",
+        kind: "object",
+        fields: [{ fieldId: 0x01, name: "extra", type: "string", required: false, nullable: true }]
+      },
+      {
+        name: "NullableResponseOnly",
+        kind: "object",
+        fields: [{ fieldId: 0x01, name: "reason", type: "string", required: false, nullable: true }]
+      }
+    );
+    const method = model.methods.find((item) => item.name === "audio.setAlgorithmConfig")!;
+    const originalRequestType = method.request.type;
+    const originalResponseType = method.response.type;
+    const expectedRequestWarn =
+      "[WARN] audio.setAlgorithmConfig: declares TLV encoding while referencing nullable field(s) (ItemSchemaEntry.detail, ItemTypeSchema.tag, NestedSchema.label, SelfRefCycle.note, VariantAlpha.extra); AXTP v1 TLV has no null sentinel and omits null fields";
+
+    // Covers both tlv and binary_tlv encodings via request.type.
+    method.request.type = "NullableReachabilityRequest";
+    method.encodings = ["tlv"];
+    expect(validateProtocolDefinition(model)).toContain(expectedRequestWarn);
+
+    method.encodings = ["json", "binary_tlv"];
+    expect(validateProtocolDefinition(model)).toContain(expectedRequestWarn);
+
+    // Covers response.type traversal when request.type has no nullable fields.
+    method.request.type = originalRequestType;
+    method.response.type = "NullableResponseOnly";
+    method.encodings = ["json", "tlv"];
+    expect(validateProtocolDefinition(model)).toContain(
+      "[WARN] audio.setAlgorithmConfig: declares TLV encoding while referencing nullable field(s) (NullableResponseOnly.reason); AXTP v1 TLV has no null sentinel and omits null fields"
+    );
+
+    // Stays silent for a TLV method whose request and response contain no nullable fields.
+    method.response.type = originalResponseType;
+    expect(
+      validateProtocolDefinition(model).some((line) =>
+        line.startsWith("[WARN] audio.setAlgorithmConfig:")
+      )
+    ).toBe(false);
+
+    // Stays silent for JSON-only methods even when referencing nullable fields.
+    method.request.type = "NullableReachabilityRequest";
+    method.encodings = ["json"];
+    expect(
+      validateProtocolDefinition(model).some((line) =>
+        line.startsWith("[WARN] audio.setAlgorithmConfig:")
+      )
+    ).toBe(false);
+  });
+
+  it("emits nullable facts into protocol.json and protocol.md", async () => {
+    const model = await loadCurrentProtocol();
+    const dir = await mkdtemp(path.join(os.tmpdir(), "axtp-nullable-docs-"));
+    try {
+      await emitProtocolDocs(model, dir);
+      const json = await readFile(path.join(dir, "protocol.json"), "utf8");
+      expect(json).toContain('"nullable": true');
+      const markdown = await readFile(path.join(dir, "protocol.md"), "utf8");
+      const sectionStart = markdown.indexOf("## LauncherUpdatePolicy");
+      expect(sectionStart).toBeGreaterThanOrEqual(0);
+      const nextHeading = markdown.indexOf("\n## ", sectionStart + 1);
+      const policySection =
+        nextHeading === -1 ? markdown.slice(sectionStart) : markdown.slice(sectionStart, nextHeading);
+      expect(policySection).toMatch(
+        /^\| \?schedule \| UpdateSchedule \\\| null \| 0x02 \| [^|\n]+ \| nullable \|/m
+      );
+      expect(policySection).toMatch(
+        /^\| \?conditions \| UpdateConditions \\\| null \| 0x04 \| [^|\n]+ \| nullable \|/m
+      );
+      expect(policySection).toMatch(
+        /^\| updateMode \| [^|\n]+ \| 0x01 \| [^|\n]+ \| None \|/m
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("renders array fields with nullable: true as Array<Item> | null", async () => {
+    const model = cloneModel(await loadCurrentProtocol());
+    const schema = model.schemas.find(
+      (item) => item.name === "AudioAlgorithmConfigChangedEvent"
+    )!;
+    const field = schema.fields.find((item) => item.name === "changedFields")!;
+    expect(field.array?.itemType).toBe("string");
+    field.nullable = true;
+    const dir = await mkdtemp(path.join(os.tmpdir(), "axtp-nullable-array-"));
+    try {
+      await emitProtocolDocs(model, dir);
+      const markdown = await readFile(path.join(dir, "protocol.md"), "utf8");
+      expect(markdown).toContain(escapedNullable("Array<String>"));
+      expect(markdown).not.toContain("Array<String \\| null>");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

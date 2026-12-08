@@ -1,5 +1,21 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { GeneratorError } from "./errors.js";
+
+export function parseOptionalNullable(
+  value: unknown,
+  ctx: { file: string; entry: string; field: string }
+): true | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "boolean") {
+    throw new GeneratorError({
+      code: "AXTP-GEN-1001",
+      ...ctx,
+      message: "field nullable must be a boolean"
+    });
+  }
+  return value === true ? true : undefined;
+}
 
 export function normalizeId(value: unknown, context: string): number {
   if (typeof value === "number" && Number.isInteger(value)) return value;

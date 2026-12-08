@@ -133,6 +133,7 @@ export interface SchemaField {
   name: string;
   type: string;
   required: boolean;
+  nullable?: boolean;
   min?: number;
   max?: number;
   maxLength?: number;

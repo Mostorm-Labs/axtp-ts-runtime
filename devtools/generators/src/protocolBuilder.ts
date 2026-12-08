@@ -35,6 +35,7 @@ function fieldToTypeField(field: Field): TypeField {
     name: field.name,
     type: field.type,
     required: field.required,
+    nullable: field.nullable === true ? true : undefined,
     min: typeof field.min === "number" ? field.min : undefined,
     max: typeof field.max === "number" ? field.max : undefined,
     maxLength: field.maxLength,

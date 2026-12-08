@@ -7,5 +7,5 @@ export const AXTP_GENERATED_VERSION = {
   specCommit: "0b1b7f12d32be84994710c7e2de956c84ea73820",
   generatorName: "@axtp/ts-runtime-generator",
   generatorVersion: "1.0.0",
-  generatedAt: "2026-12-08T11:26:16Z"
+  generatedAt: "2026-12-08T15:59:22Z"
 } as const;

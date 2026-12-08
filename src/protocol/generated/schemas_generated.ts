@@ -2448,9 +2448,9 @@ export interface SoftwareUpdatePolicyChangedEvent {
 
 export interface LauncherUpdatePolicy {
   updateMode: string;
-  schedule?: UpdateSchedule;
+  schedule?: UpdateSchedule | null;
   channel: string;
-  conditions?: UpdateConditions;
+  conditions?: UpdateConditions | null;
 }
 
 export interface UpdateSchedule {
