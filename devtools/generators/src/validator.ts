@@ -468,6 +468,24 @@ export function validateSpec(spec: SpecModel): string[] {
       if (field.variants) {
         assertValidVariants(field, schema, schemaNames, objectSchemaNames);
       }
+      if (field.nullable !== undefined && typeof field.nullable !== "boolean") {
+        throw new GeneratorError({
+          code: "AXTP-GEN-1004",
+          file: "registry/*.yaml",
+          entry: schema.name,
+          field: `${field.name}.nullable`,
+          message: `field ${field.name} nullable must be a boolean`
+        });
+      }
+      if (field.default === null && field.nullable !== true) {
+        throw new GeneratorError({
+          code: "AXTP-GEN-1004",
+          file: "registry/*.yaml",
+          entry: schema.name,
+          field: `${field.name}.default`,
+          message: `field ${field.name} with default: null must declare nullable: true`
+        });
+      }
     }
   }
 
@@ -486,6 +504,53 @@ export function validateSpec(spec: SpecModel): string[] {
     if (missing.length > 0) {
       warnings.push(
         `[WARN] ${schema.name}: ${missing.length} enum field(s) without declared enum values (${missing.join(", ")})`
+      );
+    }
+  }
+
+  const schemaMap = new Map(spec.schemas.map((s) => [s.name, s]));
+  const collectNullableRefs = (
+    rootName: string | undefined,
+    visited: Set<string>,
+    out: Set<string>
+  ): void => {
+    if (!rootName || visited.has(rootName)) return;
+    visited.add(rootName);
+    const schema = schemaMap.get(rootName);
+    if (!schema) return;
+    for (const field of schema.fields) {
+      if (field.nullable === true) {
+        out.add(`${schema.name}.${field.name}`);
+      }
+      collectNullableRefs(field.type, visited, out);
+      if (field.schema) {
+        collectNullableRefs(field.schema, visited, out);
+      }
+      if (field.array?.itemType) {
+        collectNullableRefs(field.array.itemType, visited, out);
+      }
+      if (field.array?.itemSchema) {
+        collectNullableRefs(field.array.itemSchema, visited, out);
+      }
+      if (field.variants) {
+        for (const variantSchema of Object.values(field.variants.mapping)) {
+          collectNullableRefs(variantSchema, visited, out);
+        }
+      }
+    }
+  };
+  for (const method of spec.methods) {
+    if (!method.recommendedEncoding.some((enc) => enc === "tlv" || enc === "binary_tlv")) {
+      continue;
+    }
+    const visited = new Set<string>();
+    const refs = new Set<string>();
+    collectNullableRefs(method.requestSchema, visited, refs);
+    collectNullableRefs(method.responseSchema, visited, refs);
+    if (refs.size > 0) {
+      const sortedRefs = [...refs].sort();
+      warnings.push(
+        `[WARN] ${method.name}: declares TLV encoding while referencing nullable field(s) (${sortedRefs.join(", ")}); AXTP v1 TLV has no null sentinel and omits null fields`
       );
     }
   }

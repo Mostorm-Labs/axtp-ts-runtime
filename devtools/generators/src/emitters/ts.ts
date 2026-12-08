@@ -63,10 +63,10 @@ function scalarTypeName(type: string): string | undefined {
   return kScalarTypes[type];
 }
 
-// Maps a spec Field to its TypeScript type string. Handles scalar types,
-// nested object references, and both object arrays (`schema:`) and scalar
-// arrays (`array.item_type`).
-function fieldTypeName(field: Field, knownSchemas: Set<string>): string {
+// Maps a spec Field to its base (non-nullable) TypeScript type string. Handles
+// scalar types, nested object references, and both object arrays (`schema:`)
+// and scalar arrays (`array.item_type`).
+function baseFieldTypeName(field: Field, knownSchemas: Set<string>): string {
   const isArray = field.type === "array" || field.repeated === true;
   if (isArray) {
     const itemName = field.array?.itemType ?? field.array?.itemSchema ?? field.schema ?? "";
@@ -85,6 +85,14 @@ function fieldTypeName(field: Field, knownSchemas: Set<string>): string {
   }
   if (field.type === "object") return "Record<string, unknown>";
   return "unknown";
+}
+
+// Appends `| null` for fields declared `nullable: true`. The null union wraps
+// the whole base type (including arrays and variant unions), matching the
+// nullable wire semantics.
+function fieldTypeName(field: Field, knownSchemas: Set<string>): string {
+  const base = baseFieldTypeName(field, knownSchemas);
+  return field.nullable === true ? `${base} | null` : base;
 }
 
 function collectSchemaNames(spec: SpecModel): Set<string> {

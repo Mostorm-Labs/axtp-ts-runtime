@@ -7614,9 +7614,9 @@ Update policy fragment for target launcher. Referenced by SoftwareUpdatePolicy.p
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
 | updateMode | Enum | 0x01 | Update behavior mode; candidate values are auto (fully automatic download and install), manual (manual trigger only), and notify (notify only when an update is available). | None | N/A |
-| ?schedule | UpdateSchedule | 0x02 | Automatic update time window. Only effective when updateMode is auto. null means no time restriction (any time of day). In setUpdatePolicy partial update, null explicitly clears the window while omitted keeps the current value. See UpdateSchedule. | None | Omit if not used. |
+| ?schedule | UpdateSchedule \| null | 0x02 | Automatic update time window. Only effective when updateMode is auto. null means no time restriction (any time of day). In setUpdatePolicy partial update, null explicitly clears the window while omitted keeps the current value. See UpdateSchedule. | nullable | Omit if not used. |
 | channel | Enum | 0x03 | Update channel; candidate values are release (stable), beta (test), and alpha (development). | None | N/A |
-| ?conditions | UpdateConditions | 0x04 | Automatic update prerequisites. null means no prerequisites (no restriction). In setUpdatePolicy partial update, null explicitly clears all conditions while omitted keeps the current value. See UpdateConditions. | None | Omit if not used. |
+| ?conditions | UpdateConditions \| null | 0x04 | Automatic update prerequisites. null means no prerequisites (no restriction). In setUpdatePolicy partial update, null explicitly clears all conditions while omitted keeps the current value. See UpdateConditions. | nullable | Omit if not used. |
 
 ---
 

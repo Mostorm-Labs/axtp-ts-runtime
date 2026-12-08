@@ -28,7 +28,7 @@ import type {
   WireExampleStep
 } from "./protocolModel.js";
 import { readRetiredAllocations } from "./retiredAllocations.js";
-import { normalizeId } from "./util.js";
+import { normalizeId, parseOptionalNullable } from "./util.js";
 
 function asArray(value: unknown): any[] {
   return Array.isArray(value) ? value : [];
@@ -73,6 +73,11 @@ function mapSchemaField(field: any, schemaName: string): SchemaField {
     name: String(field.name),
     type: String(field.type),
     required: Boolean(field.required),
+    nullable: parseOptionalNullable(field.nullable, {
+      file: "protocol/axtp.protocol.yaml",
+      entry: schemaName,
+      field: `${field.name}.nullable`
+    }),
     min: optionalNumber(field.min),
     max: optionalNumber(field.max),
     maxLength: optionalNumber(field.maxLength),

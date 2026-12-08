@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-08T11:26:16Z",
+  "generatedAt": "2026-12-08T15:59:22Z",
   "generator": {
     "name": "@axtp/ts-runtime-generator",
     "version": "1.0.0",
-    "commit": "4c321ff0c68cfb8648b8304318d9436ff5e51dac"
+    "commit": "dcd85d7273426bc59ad2efa3d25b94132f60d5b4"
   },
   "axtpSpec": {
     "repository": "https://github.com/Mostorm-Labs/axtp",
@@ -14,7 +14,7 @@
   "runtime": {
     "name": "axtp-ts-runtime",
     "version": "0.24.0.0",
-    "commit": "4c321ff0c68cfb8648b8304318d9436ff5e51dac"
+    "commit": "dcd85d7273426bc59ad2efa3d25b94132f60d5b4"
   },
   "inputs": {
     "registryHash": "sha256:7a257ac1b5cc6073b3122b34828d574f97c4d0cf2c24064d32e8ba33a365fbf8",

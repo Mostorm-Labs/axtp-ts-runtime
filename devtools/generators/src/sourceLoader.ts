@@ -15,7 +15,7 @@ import type {
   Method,
   Schema
 } from "./models.js";
-import { normalizeId } from "./util.js";
+import { normalizeId, parseOptionalNullable } from "./util.js";
 
 async function loadYamlFile(filePath: string): Promise<any> {
   try {
@@ -159,6 +159,11 @@ function mapField(item: any, file: string, schemaName: string): Field {
     name: String(item.name),
     type: String(item.type),
     required: Boolean(item.required),
+    nullable: parseOptionalNullable(item.nullable, {
+      file,
+      entry: schemaName,
+      field: `${item.name}.nullable`
+    }),
     deprecated: Boolean(item.deprecated),
     min: item.min,
     max: item.max,

@@ -164,7 +164,11 @@ async function hashDirectory(dir) {
   for (const relative of await listFiles(dir)) {
     hash.update(relative);
     hash.update("\0");
-    hash.update(await readFile(path.join(dir, relative)));
+    const raw = await readFile(path.join(dir, relative));
+    const normalized = raw.includes(0)
+      ? raw
+      : Buffer.from(raw.toString("latin1").replace(/\r\n/g, "\n"), "latin1");
+    hash.update(normalized);
     hash.update("\0");
   }
   return `sha256:${hash.digest("hex")}`;
