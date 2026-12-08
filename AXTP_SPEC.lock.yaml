@@ -1,7 +1,7 @@
 axtp_spec:
   repository: https://github.com/Mostorm-Labs/axtp
-  tag: spec/v0.23.0
-  version: 0.23.0
-  commit: "840bc45ee85c375036a4d23f2f37ce22e4870d0e"
-  compatibility: ">=0.23.0 <0.24.0"
+  tag: spec/v0.24.0
+  version: 0.24.0
+  commit: "0b1b7f12d32be84994710c7e2de956c84ea73820"
+  compatibility: ">=0.24.0 <0.25.0"
   updated_at: "2026-12-08"
