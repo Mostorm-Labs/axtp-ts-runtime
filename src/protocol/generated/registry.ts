@@ -17,6 +17,10 @@ export const METHOD_REGISTRY = {
   "device.getPairingCode": { id: 0x0102, status: "draft", bitOffset: 1, request: typeOnly<AxtpSchemas.DeviceGetPairingCodeParams>(), response: typeOnly<AxtpSchemas.DevicePairingCodeInfo>() },
   "device.getEnrollmentState": { id: 0x0103, status: "draft", bitOffset: 2, request: typeOnly<AxtpSchemas.DeviceGetEnrollmentStateParams>(), response: typeOnly<AxtpSchemas.DeviceEnrollmentInfo>() },
   "device.setEnrollmentState": { id: 0x0104, status: "draft", bitOffset: 3, request: typeOnly<AxtpSchemas.DeviceSetEnrollmentStateParams>(), response: typeOnly<AxtpSchemas.DeviceSetEnrollmentStateResult>() },
+  "system.getRebootSchedule": { id: 0x0301, status: "draft", bitOffset: 0, request: typeOnly<AxtpSchemas.SystemGetRebootScheduleParams>(), response: typeOnly<AxtpSchemas.SystemRebootScheduleResult>() },
+  "system.setRebootSchedule": { id: 0x0302, status: "draft", bitOffset: 1, request: typeOnly<AxtpSchemas.SystemSetRebootScheduleParams>(), response: typeOnly<AxtpSchemas.SystemRebootScheduleResult>() },
+  "system.getShutdownSchedule": { id: 0x0303, status: "draft", bitOffset: 2, request: typeOnly<AxtpSchemas.SystemGetShutdownScheduleParams>(), response: typeOnly<AxtpSchemas.SystemShutdownScheduleResult>() },
+  "system.setShutdownSchedule": { id: 0x0304, status: "draft", bitOffset: 3, request: typeOnly<AxtpSchemas.SystemSetShutdownScheduleParams>(), response: typeOnly<AxtpSchemas.SystemShutdownScheduleResult>() },
   "firmware.getUpdateCapabilities": { id: 0x0401, status: "draft", bitOffset: 0, request: typeOnly<AxtpSchemas.Empty>(), response: typeOnly<AxtpSchemas.FirmwareUpdateCapabilities>() },
   "firmware.beginUpdate": { id: 0x0402, status: "draft", bitOffset: 1, request: typeOnly<AxtpSchemas.BeginUpdateParams>(), response: typeOnly<AxtpSchemas.BeginUpdateResult>() },
   "firmware.getUpdateState": { id: 0x0408, status: "draft", bitOffset: 3, request: typeOnly<AxtpSchemas.GetUpdateStateParams>(), response: typeOnly<AxtpSchemas.FirmwareUpdateState>() },
@@ -129,6 +133,7 @@ export const METHOD_REGISTRY = {
 
 export const EVENT_REGISTRY = {
   "device.enrollmentStateChanged": { id: 0x0102, status: "draft", bitOffset: 0, payload: typeOnly<AxtpSchemas.DeviceEnrollmentStateChangedEvent>() },
+  "system.lifecycleStateChanged": { id: 0x0301, status: "draft", bitOffset: 0, payload: typeOnly<AxtpSchemas.SystemLifecycleStateChangedEvent>() },
   "firmware.updateProgressReported": { id: 0x0402, status: "draft", bitOffset: 0, payload: typeOnly<AxtpSchemas.FirmwareUpdateProgressEvent>() },
   "firmware.updateStateChanged": { id: 0x0403, status: "draft", bitOffset: 1, payload: typeOnly<AxtpSchemas.FirmwareUpdateStateChangedEvent>() },
   "stream.stateChanged": { id: 0x0501, status: "draft", bitOffset: 0, payload: typeOnly<AxtpSchemas.StreamStateChangedEvent>() },
