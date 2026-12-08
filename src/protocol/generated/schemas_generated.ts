@@ -2401,6 +2401,7 @@ export interface SoftwareConfigChangedEvent {
 export interface LauncherConfig {
   displayName?: string;
   appearance?: LauncherAppearance;
+  kioskMode?: boolean;
 }
 
 export interface LauncherAppearance {
@@ -2413,6 +2414,7 @@ export interface SoftwareConfigCapability {
   supportedTargets: string[];
   supportsReset?: boolean;
   resetMayRestartSoftware?: boolean;
+  restartOnChangeFields?: string[];
 }
 
 export interface SoftwareGetUpdatePolicyParams {
@@ -2718,6 +2720,57 @@ export interface StreamClockReportEvent {
   video?: StreamClockMediaAnchor;
   discontinuity?: boolean;
   reason?: string;
+}
+
+export interface SystemGetRebootScheduleParams {
+
+}
+
+export interface SystemGetShutdownScheduleParams {
+
+}
+
+export interface SystemSetRebootScheduleParams {
+  schedule: SystemSchedule;
+}
+
+export interface SystemSetShutdownScheduleParams {
+  schedule: SystemSchedule;
+}
+
+export interface SystemRebootScheduleResult {
+  schedule: SystemSchedule;
+}
+
+export interface SystemShutdownScheduleResult {
+  schedule: SystemSchedule;
+}
+
+export interface SystemSchedule {
+  enabled: boolean;
+  triggerType: string;
+  trigger: SystemWeeklyTrigger;
+}
+
+export interface SystemWeeklyTrigger {
+  time: string;
+  days: number[];
+  timezone?: string;
+}
+
+export interface SystemLifecycleStateChangedEvent {
+  changedFields: string[];
+  source?: string;
+  reason?: string;
+  stateRevision?: number;
+  rebootSchedule?: SystemSchedule;
+  shutdownSchedule?: SystemSchedule;
+}
+
+export interface SystemLifecycleCapability {
+  supportsRebootSchedule: boolean;
+  supportsShutdownSchedule: boolean;
+  supportedTriggerTypes: string[];
 }
 
 export interface VideoGetStreamCapabilitiesParams {

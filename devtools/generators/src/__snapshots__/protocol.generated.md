@@ -22,6 +22,7 @@
   - [software Methods](#software-methods)
   - [sport Methods](#sport-methods)
   - [stream Methods](#stream-methods)
+  - [system Methods](#system-methods)
   - [video Methods](#video-methods)
 - [Events](#events)
   - [audio Events](#audio-events)
@@ -33,6 +34,7 @@
   - [software Events](#software-events)
   - [sport Events](#sport-events)
   - [stream Events](#stream-events)
+  - [system Events](#system-events)
   - [video Events](#video-events)
 - [Additional Types](#additional-types)
 - [Errors Reference](#errors-reference)
@@ -53,6 +55,7 @@
 | software | 6 | 2 |
 | sport | 7 | 2 |
 | stream | 8 | 4 |
+| system | 4 | 1 |
 | video | 6 | 3 |
 
 ## Overview
@@ -202,6 +205,7 @@ Generated capabilities are the feature-level switches that runtimes and devices 
 | 0x0009 | protocol.reservedRequestIdWidth | protocol | reserved | reserved | - | Historical requestId width negotiation bit; AXTP v1 fixes requestId as uint32. |
 | 0x0101 | device.info | device | draft | object | DeviceInfoCapability | Device supports read-only device information discovery. |
 | 0x0102 | device.enrollment | device | draft | object | DeviceEnrollmentCapability | Device supports pairing-code-based enrollment into backend management, enrollment state query and change, and enrollment state change notifications. |
+| 0x0301 | system.lifecycle | system | draft | object | SystemLifecycleCapability | Device supports timed reboot and shutdown schedule query, full-replacement set, and schedule change notification. |
 | 0x0401 | firmware.update | firmware | draft | object | FirmwareUpdateCapabilities | Device supports P0 STREAM-based firmware update sessions. |
 | 0x0501 | stream.flowControl | stream | draft | object | StreamFlowControlCapabilities | Device supports common STREAM runtime flow control, statistics, abort, and clock-report diagnostics. |
 | 0x0801 | video.stream | video | draft | object | VideoStreamCapabilities | Device supports real-time video STREAM setup, close, state, source state, key frame requests, and stats events. |
@@ -254,6 +258,7 @@ The generated registry groups methods by domain. Each method keeps a stable `bit
 | software | 0: software.getConfig<br>1: software.setConfig<br>2: software.resetConfig<br>3: software.getUpdatePolicy<br>4: software.setUpdatePolicy<br>5: software.resetUpdatePolicy |
 | sport | 0: sport.getEventDetectionCapabilities<br>1: sport.getEventDetectionConfig<br>2: sport.setEventDetectionConfig<br>3: sport.getGoalShotWatermarkConfig<br>4: sport.setGoalShotWatermarkConfig<br>5: sport.getEventClipConfig<br>6: sport.setEventClipConfig |
 | stream | 0: stream.getCapabilities<br>1: stream.getState<br>2: stream.getStats<br>3: stream.ack<br>4: stream.windowUpdate<br>5: stream.pause<br>6: stream.resume<br>7: stream.abort |
+| system | 0: system.getRebootSchedule<br>1: system.setRebootSchedule<br>2: system.getShutdownSchedule<br>3: system.setShutdownSchedule |
 | video | 1: video.openStream<br>2: video.closeStream<br>3: video.getStreamState<br>0: video.getStreamCapabilities<br>4: video.getStreamSourceState<br>5: video.requestKeyFrame |
 
 # Methods
@@ -3672,7 +3677,7 @@ Type: `SignageSetPlaylistConfigParams`
 
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
-| playlists | Array<SignagePlaylist> | 0x01 | Playlist objects. MUST be non-empty; an empty array returns INVALID_ARGUMENT. | schema=SignagePlaylist, array.itemType=SignagePlaylist, array.itemSchema=SignagePlaylist | N/A |
+| playlists | Array<SignagePlaylist> | 0x01 | Playlist objects. An empty array means no playlist is configured and the device enters the no-playlist state; a non-empty array fully replaces the configuration. Each playlist present in the array MUST contain at least one item; an empty items array returns INVALID_ARGUMENT. | schema=SignagePlaylist, array.itemType=SignagePlaylist, array.itemSchema=SignagePlaylist | N/A |
 
 #### Response Fields
 
@@ -3819,13 +3824,13 @@ Type: `SoftwareConfig`
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
 | target | String | 0x01 | Software object this configuration belongs to. Currently defined value is launcher. | maxLength=64 | N/A |
-| config | LauncherConfig | 0x02 | Target-specific configuration fragment. For the launcher target this is the LauncherConfig structure (displayName plus appearance); see the LauncherConfig and LauncherAppearance schemas. | None | N/A |
+| config | LauncherConfig | 0x02 | Target-specific configuration fragment. For the launcher target this is the LauncherConfig structure (displayName, appearance, and kioskMode); see the LauncherConfig and LauncherAppearance schemas. | None | N/A |
 
 ---
 
 ### software.setConfig
 
-Set a configuration fragment of a software object using partial update semantics; fields absent from the payload are left unchanged.
+Set a configuration fragment of a software object using partial update semantics; fields absent from the payload are left unchanged. When a changed field requires a restart to take effect (currently LauncherConfig.kioskMode), the device restarts itself after sending the success response and emitting the software.configChanged event.
 
 - Method ID: `0x1702`
 - Domain: `software`
@@ -3856,7 +3861,7 @@ No fields.
 
 ### software.resetConfig
 
-Restore the runtime configuration of a software object to the current-version defaults for the given target. Only resets the specified software object; system-level factory reset is handled by system.restoreFactorySettings and does not trigger a device reboot.
+Restore the runtime configuration of a software object to the current-version defaults for the given target. Only resets the specified software object; system-level factory reset is handled by system.restoreFactorySettings. Restoring defaults itself does not reboot the device; when the restored value changes kioskMode, the device likewise restarts itself after sending the success response and emitting the software.configChanged event.
 
 - Method ID: `0x1703`
 - Domain: `software`
@@ -3883,7 +3888,7 @@ Type: `SoftwareConfig`
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
 | target | String | 0x01 | Software object this configuration belongs to. Currently defined value is launcher. | maxLength=64 | N/A |
-| config | LauncherConfig | 0x02 | Target-specific configuration fragment. For the launcher target this is the LauncherConfig structure (displayName plus appearance); see the LauncherConfig and LauncherAppearance schemas. | None | N/A |
+| config | LauncherConfig | 0x02 | Target-specific configuration fragment. For the launcher target this is the LauncherConfig structure (displayName, appearance, and kioskMode); see the LauncherConfig and LauncherAppearance schemas. | None | N/A |
 
 ---
 
@@ -4545,6 +4550,141 @@ Type: `StreamActionResult`
 | ---- | :---: | :---: | ---- | :---: | ---- |
 | accepted | Boolean | 0x01 | Whether the action was accepted. | None | N/A |
 | ?state | StreamState | 0x02 | Updated STREAM runtime state, when returned. | None | Omit if not used. |
+
+---
+
+## system Methods
+
+### Methods in this domain
+
+- [system.getRebootSchedule](#systemgetrebootschedule)
+- [system.setRebootSchedule](#systemsetrebootschedule)
+- [system.getShutdownSchedule](#systemgetshutdownschedule)
+- [system.setShutdownSchedule](#systemsetshutdownschedule)
+
+---
+
+### system.getRebootSchedule
+
+Return the currently stored reboot schedule; when no schedule has been configured the device returns the factory default schedule. The schedule is returned in its stored form, so when the caller omitted timezone the result also omits timezone and the device does not fill it in.
+
+- Method ID: `0x0301`
+- Domain: `system`
+- bitOffset: `0`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`, `tlv`
+- Required Capabilities: `system.lifecycle`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `INTERNAL_ERROR`
+
+#### Request Fields
+
+Type: `Empty`
+
+No fields.
+
+#### Response Fields
+
+Type: `SystemRebootScheduleResult`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| schedule | SystemSchedule | 0x01 | The stored reboot schedule (factory default when nothing has been configured). | None | N/A |
+
+---
+
+### system.setRebootSchedule
+
+Fully replace the reboot schedule; the operation is idempotent and the validated stored schedule is returned. A time not matching the required HH:mm pattern, days values outside 1-7 (1=Monday) or duplicated values, or an invalid IANA timezone returns INVALID_ARGUMENT without storing. When this schedule and the other enabled schedule resolve to the same instant in their effective timezones the request returns INVALID_STATE and nothing is stored. The device MUST serialize validation and storage of set requests so that two concurrently arriving sets cannot bypass the conflict check. If the two schedules still fire at the same instant for another reason (for example a local panel change), the device executes only the reboot and skips that shutdown occurrence. The device SHOULD rate-limit schedule-triggered actions with a product-defined minimum interval, and SHOULD require that a newly set or changed schedule first fires only after a product-defined lead time has elapsed since being stored; the occurrence that exceeds the limit is skipped. Setting the schedule requires caller authorization, otherwise PERMISSION_DENIED. Repeating an unchanged schedule succeeds without emitting an event. To swap the fire times of the two schedules, first disable the shutdown schedule, then set the reboot schedule, then re-enable the shutdown schedule; the two set calls are not atomic, so a failed step can simply be retried.
+
+- Method ID: `0x0302`
+- Domain: `system`
+- bitOffset: `1`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`, `tlv`
+- Required Capabilities: `system.lifecycle`
+- Possible Events: `system.lifecycleStateChanged`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `INTERNAL_ERROR`, `INVALID_ARGUMENT`, `INVALID_STATE`, `PERMISSION_DENIED`
+
+#### Request Fields
+
+Type: `SystemSetRebootScheduleParams`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| schedule | SystemSchedule | 0x01 | Complete replacement reboot schedule; the stored schedule is replaced only after validation. | None | N/A |
+
+#### Response Fields
+
+Type: `SystemRebootScheduleResult`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| schedule | SystemSchedule | 0x01 | The stored reboot schedule (factory default when nothing has been configured). | None | N/A |
+
+---
+
+### system.getShutdownSchedule
+
+Return the currently stored shutdown schedule; when no schedule has been configured the device returns the factory default schedule. The schedule is returned in its stored form, so when the caller omitted timezone the result also omits timezone and the device does not fill it in.
+
+- Method ID: `0x0303`
+- Domain: `system`
+- bitOffset: `2`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`, `tlv`
+- Required Capabilities: `system.lifecycle`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `INTERNAL_ERROR`
+
+#### Request Fields
+
+Type: `Empty`
+
+No fields.
+
+#### Response Fields
+
+Type: `SystemShutdownScheduleResult`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| schedule | SystemSchedule | 0x01 | The stored shutdown schedule (factory default when nothing has been configured). | None | N/A |
+
+---
+
+### system.setShutdownSchedule
+
+Fully replace the shutdown schedule; the operation is idempotent and the validated stored schedule is returned. A time not matching the required HH:mm pattern, days values outside 1-7 (1=Monday) or duplicated values, or an invalid IANA timezone returns INVALID_ARGUMENT without storing. When this schedule and the other enabled schedule resolve to the same instant in their effective timezones the request returns INVALID_STATE and nothing is stored. The device MUST serialize validation and storage of set requests so that two concurrently arriving sets cannot bypass the conflict check. If the two schedules still fire at the same instant for another reason (for example a local panel change), the device executes only the reboot and skips that shutdown occurrence. The device SHOULD rate-limit schedule-triggered actions with a product-defined minimum interval, and SHOULD require that a newly set or changed schedule first fires only after a product-defined lead time has elapsed since being stored; the occurrence that exceeds the limit is skipped. Setting the schedule requires caller authorization, otherwise PERMISSION_DENIED. Repeating an unchanged schedule succeeds without emitting an event. After a scheduled shutdown the device stays off; AXTP does not define scheduled power-on in this round, so callers enable this schedule only when a power-on path exists.
+
+- Method ID: `0x0304`
+- Domain: `system`
+- bitOffset: `3`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`, `tlv`
+- Required Capabilities: `system.lifecycle`
+- Possible Events: `system.lifecycleStateChanged`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `INTERNAL_ERROR`, `INVALID_ARGUMENT`, `INVALID_STATE`, `PERMISSION_DENIED`
+
+#### Request Fields
+
+Type: `SystemSetShutdownScheduleParams`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| schedule | SystemSchedule | 0x01 | Complete replacement shutdown schedule; the stored schedule is replaced only after validation. | None | N/A |
+
+#### Response Fields
+
+Type: `SystemShutdownScheduleResult`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| schedule | SystemSchedule | 0x01 | The stored shutdown schedule (factory default when nothing has been configured). | None | N/A |
 
 ---
 
@@ -6137,6 +6277,42 @@ Type: `StreamClockReportEvent`
 
 ---
 
+## system Events
+
+### Events in this domain
+
+- [system.lifecycleStateChanged](#systemlifecyclestatechanged)
+
+---
+
+### system.lifecycleStateChanged
+
+Emitted only when the stored reboot or shutdown schedule actually changes; a set that leaves the stored schedule unchanged emits nothing. reason is schedule_updated for set-triggered changes and restore_default for factory restore. The event carries the post-change schedule snapshot so callers can reconcile without an extra get.
+
+- Event ID: `0x0301`
+- Domain: `system`
+- bitOffset: `0`
+- Status: `draft`
+- Severity: `info`
+- Added in v1.0.0
+- Trigger: `system.setRebootSchedule`, `system.setShutdownSchedule`
+- Required Capabilities: `system.lifecycle`
+
+#### Payload Fields
+
+Type: `SystemLifecycleStateChangedEvent`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| changedFields | Array<String> | 0x01 | Names of the schedule fields that changed; values are rebootSchedule and shutdownSchedule. | array.itemType=string | N/A |
+| ?source | Enum | 0x02 | Change source; omitted or unknown means the device cannot attribute the change. | enum=remoteApp/localPanel/devicePolicy/adapter/unknown | Omit if not used. |
+| ?reason | Enum | 0x03 | Change reason; schedule_updated (changed via system.setRebootSchedule or system.setShutdownSchedule) and restore_default (factory reset returned the schedule to defaults). | enum=schedule_updated/restore_default/unknown | Omit if not used. |
+| ?stateRevision | UInt32 | 0x04 | Monotonic schedule state revision used for multi-client sync and event deduplication. | None | Omit if not used. |
+| ?rebootSchedule | SystemSchedule | 0x05 | Post-change reboot schedule snapshot; present when changedFields contains rebootSchedule. | None | Omit if not used. |
+| ?shutdownSchedule | SystemSchedule | 0x06 | Post-change shutdown schedule snapshot; present when changedFields contains shutdownSchedule. | None | Omit if not used. |
+
+---
+
 ## video Events
 
 ### Events in this domain
@@ -7427,6 +7603,7 @@ Configuration fragment for target launcher. Referenced by SoftwareConfig.config,
 | ---- | :---: | :---: | ---- | :---: | ---- |
 | ?displayName | String | 0x01 | User-visible device display name. Overrides the device factory name returned read-only by device.info product.displayName. MUST be non-empty; an empty string or value exceeding the max length returns INVALID_ARGUMENT. Omitted means keep current value on set, or the device factory name on get/reset. | maxLength=64 | Omit if not used. |
 | ?appearance | LauncherAppearance | 0x02 | Appearance configuration for the launcher panel. | None | Omit if not used. |
+| ?kioskMode | Boolean | 0x03 | Kiosk mode switch. Default is false. Omitted means keep current value on set, or the default on get/reset. When enabled, the launcher occupies the foreground and desktop UI elements such as the start menu and desktop icons are hidden; when disabled, the normal desktop is restored. The stored value MUST persist across device restarts. Whenever the stored value changes, whether via software.setConfig or software.resetConfig, the device applies the change and restarts itself to take effect: it MUST send the success response and emit software.configChanged before restarting, so callers MUST call software.getConfig after reconnecting to confirm and MUST NOT rely on the connection staying up. No restart happens when the value is unchanged, and applying the stored value at startup is not a value change. Devices SHOULD rate-limit restarts caused by this field (product-defined minimum interval) and MUST reject a change that would exceed the limit with INVALID_STATE; a rejected request stores none of its fields. Changing this field requires a caller authorized to configure the launcher; otherwise PERMISSION_DENIED. Devices that do not support kiosk mode return NOT_SUPPORTED for a request that sets it, storing none of the request's fields, and omit it from results. | None | Omit if not used. |
 
 ---
 
@@ -7773,6 +7950,30 @@ One media timeline anchor carried by stream.clockReport.
 | anchorNt10MonotonicUs | UInt64 | 0x04 | NT10 source monotonic timestamp corresponding to mediaPts. | None | N/A |
 | ?seqId | UInt32 | 0x05 | Optional STREAM seqId associated with the media anchor. | None | Omit if not used. |
 | ?cursor | UInt64 | 0x06 | Optional STREAM cursor associated with the media anchor. | None | Omit if not used. |
+
+---
+
+## SystemSchedule
+
+One timed action plan (reboot or shutdown). set fully replaces the plan and get returns the stored form. The plan survives device reboot, power loss, and launcher restart; factory reset returns the default plan (enabled=false, triggerType=weekly; the default time and days are product-defined but MUST be valid).
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| enabled | Boolean | 0x01 | Whether the schedule is enabled. enabled=true with an empty days array is a valid value that never fires and exists to carry platform defaults losslessly. | None | N/A |
+| triggerType | Enum | 0x02 | Trigger type discriminating the trigger structure; weekly maps to SystemWeeklyTrigger. | enum=weekly | N/A |
+| trigger | Object | 0x03 | Trigger definition; the triggerType field value selects the variant schema applied to this field. | variants=triggerType->weekly=SystemWeeklyTrigger | N/A |
+
+---
+
+## SystemWeeklyTrigger
+
+Weekly trigger selected via SystemSchedule.trigger variants when triggerType is weekly. Fire times are evaluated as calendar times in the effective timezone (the explicitly specified timezone, or the device local timezone when omitted).
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| time | String | 0x01 | Calendar time in HH:mm form, evaluated in the effective timezone (the explicitly specified timezone, or the device local timezone when omitted), and MUST match ^([01]\d\|2[0-3]):[0-5]\d$. When that calendar time does not exist on a day (DST spring-forward) that day is skipped; when it occurs twice (fall-back) the first occurrence is used. A trigger missed because the device is not running or a clock jump crossed the fire time is not executed retroactively, waiting for the next occurrence; the device MAY tolerate a short product-defined jitter. The last-executed marker MUST persist across device restarts and each calendar time in the effective timezone fires at most once. | None | N/A |
+| days | Array<UInt8> | 0x02 | Weekday numbers 1-7 where 1 is Monday; values outside 1-7 or duplicate values return INVALID_ARGUMENT. Order-insensitive. May be empty; an empty array means the schedule never fires. | array.itemType=uint8 | N/A |
+| ?timezone | String | 0x03 | Optional IANA timezone ID used to evaluate time and days; omitted means the device local timezone. The field is stored as provided, so an omitted timezone stays omitted on get. | None | Omit if not used. |
 
 ---
 

@@ -14137,7 +14137,7 @@
             "itemType": "SignagePlaylist",
             "itemSchema": "SignagePlaylist"
           },
-          "description": "Playlist objects. MUST be non-empty; an empty array returns INVALID_ARGUMENT."
+          "description": "Playlist objects. An empty array means no playlist is configured and the device enters the no-playlist state; a non-empty array fully replaces the configuration. Each playlist present in the array MUST contain at least one item; an empty items array returns INVALID_ARGUMENT."
         }
       ]
     },
@@ -14730,7 +14730,7 @@
     {
       "name": "SoftwareConfig",
       "kind": "object",
-      "description": "Runtime configuration snapshot of a software object. For the launcher target, config carries the LauncherConfig structure (displayName and appearance).",
+      "description": "Runtime configuration snapshot of a software object. For the launcher target, config carries the LauncherConfig structure (displayName, appearance, and kioskMode).",
       "fields": [
         {
           "fieldId": 1,
@@ -14745,7 +14745,7 @@
           "name": "config",
           "type": "LauncherConfig",
           "required": true,
-          "description": "Target-specific configuration fragment. For the launcher target this is the LauncherConfig structure (displayName plus appearance); see the LauncherConfig and LauncherAppearance schemas."
+          "description": "Target-specific configuration fragment. For the launcher target this is the LauncherConfig structure (displayName, appearance, and kioskMode); see the LauncherConfig and LauncherAppearance schemas."
         }
       ]
     },
@@ -14844,6 +14844,13 @@
           "type": "LauncherAppearance",
           "required": false,
           "description": "Appearance configuration for the launcher panel."
+        },
+        {
+          "fieldId": 3,
+          "name": "kioskMode",
+          "type": "bool",
+          "required": false,
+          "description": "Kiosk mode switch. Default is false. Omitted means keep current value on set, or the default on get/reset. When enabled, the launcher occupies the foreground and desktop UI elements such as the start menu and desktop icons are hidden; when disabled, the normal desktop is restored. The stored value MUST persist across device restarts. Whenever the stored value changes, whether via software.setConfig or software.resetConfig, the device applies the change and restarts itself to take effect: it MUST send the success response and emit software.configChanged before restarting, so callers MUST call software.getConfig after reconnecting to confirm and MUST NOT rely on the connection staying up. No restart happens when the value is unchanged, and applying the stored value at startup is not a value change. Devices SHOULD rate-limit restarts caused by this field (product-defined minimum interval) and MUST reject a change that would exceed the limit with INVALID_STATE; a rejected request stores none of its fields. Changing this field requires a caller authorized to configure the launcher; otherwise PERMISSION_DENIED. Devices that do not support kiosk mode return NOT_SUPPORTED for a request that sets it, storing none of the request's fields, and omit it from results."
         }
       ]
     },
@@ -14905,6 +14912,16 @@
           "type": "bool",
           "required": false,
           "description": "Whether reset may restart the software object (not the device). System-level factory reset is handled by system.restoreFactorySettings."
+        },
+        {
+          "fieldId": 4,
+          "name": "restartOnChangeFields",
+          "type": "array",
+          "required": false,
+          "array": {
+            "itemType": "string"
+          },
+          "description": "LauncherConfig field names whose stored-value change makes the device restart itself after sending the response and the software.configChanged event, whether the change comes from setConfig or resetConfig. Currently kioskMode. A device that does not list kioskMode does not support kiosk mode."
         }
       ]
     },
@@ -16579,6 +16596,225 @@
             "unknown"
           ],
           "description": "Report reason."
+        }
+      ]
+    },
+    {
+      "name": "SystemSetRebootScheduleParams",
+      "kind": "object",
+      "description": "Full replacement payload for system.setRebootSchedule.",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "schedule",
+          "type": "SystemSchedule",
+          "required": true,
+          "description": "Complete replacement reboot schedule; the stored schedule is replaced only after validation."
+        }
+      ]
+    },
+    {
+      "name": "SystemSetShutdownScheduleParams",
+      "kind": "object",
+      "description": "Full replacement payload for system.setShutdownSchedule.",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "schedule",
+          "type": "SystemSchedule",
+          "required": true,
+          "description": "Complete replacement shutdown schedule; the stored schedule is replaced only after validation."
+        }
+      ]
+    },
+    {
+      "name": "SystemRebootScheduleResult",
+      "kind": "object",
+      "description": "Currently stored reboot schedule, in its stored form.",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "schedule",
+          "type": "SystemSchedule",
+          "required": true,
+          "description": "The stored reboot schedule (factory default when nothing has been configured)."
+        }
+      ]
+    },
+    {
+      "name": "SystemShutdownScheduleResult",
+      "kind": "object",
+      "description": "Currently stored shutdown schedule, in its stored form.",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "schedule",
+          "type": "SystemSchedule",
+          "required": true,
+          "description": "The stored shutdown schedule (factory default when nothing has been configured)."
+        }
+      ]
+    },
+    {
+      "name": "SystemSchedule",
+      "kind": "object",
+      "description": "One timed action plan (reboot or shutdown). set fully replaces the plan and get returns the stored form. The plan survives device reboot, power loss, and launcher restart; factory reset returns the default plan (enabled=false, triggerType=weekly; the default time and days are product-defined but MUST be valid).",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "enabled",
+          "type": "bool",
+          "required": true,
+          "description": "Whether the schedule is enabled. enabled=true with an empty days array is a valid value that never fires and exists to carry platform defaults losslessly."
+        },
+        {
+          "fieldId": 2,
+          "name": "triggerType",
+          "type": "enum",
+          "required": true,
+          "enumValues": [
+            "weekly"
+          ],
+          "description": "Trigger type discriminating the trigger structure; weekly maps to SystemWeeklyTrigger."
+        },
+        {
+          "fieldId": 3,
+          "name": "trigger",
+          "type": "object",
+          "required": true,
+          "variants": {
+            "discriminator": "triggerType",
+            "mapping": {
+              "weekly": "SystemWeeklyTrigger"
+            }
+          },
+          "description": "Trigger definition; the triggerType field value selects the variant schema applied to this field."
+        }
+      ]
+    },
+    {
+      "name": "SystemWeeklyTrigger",
+      "kind": "object",
+      "description": "Weekly trigger selected via SystemSchedule.trigger variants when triggerType is weekly. Fire times are evaluated as calendar times in the effective timezone (the explicitly specified timezone, or the device local timezone when omitted).",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "time",
+          "type": "string",
+          "required": true,
+          "description": "Calendar time in HH:mm form, evaluated in the effective timezone (the explicitly specified timezone, or the device local timezone when omitted), and MUST match ^([01]\\d|2[0-3]):[0-5]\\d$. When that calendar time does not exist on a day (DST spring-forward) that day is skipped; when it occurs twice (fall-back) the first occurrence is used. A trigger missed because the device is not running or a clock jump crossed the fire time is not executed retroactively, waiting for the next occurrence; the device MAY tolerate a short product-defined jitter. The last-executed marker MUST persist across device restarts and each calendar time in the effective timezone fires at most once."
+        },
+        {
+          "fieldId": 2,
+          "name": "days",
+          "type": "array",
+          "required": true,
+          "array": {
+            "itemType": "uint8"
+          },
+          "description": "Weekday numbers 1-7 where 1 is Monday; values outside 1-7 or duplicate values return INVALID_ARGUMENT. Order-insensitive. May be empty; an empty array means the schedule never fires."
+        },
+        {
+          "fieldId": 3,
+          "name": "timezone",
+          "type": "string",
+          "required": false,
+          "description": "Optional IANA timezone ID used to evaluate time and days; omitted means the device local timezone. The field is stored as provided, so an omitted timezone stays omitted on get."
+        }
+      ]
+    },
+    {
+      "name": "SystemLifecycleStateChangedEvent",
+      "kind": "object",
+      "description": "Event payload emitted when the stored reboot or shutdown schedule actually changes.",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "changedFields",
+          "type": "array",
+          "required": true,
+          "array": {
+            "itemType": "string"
+          },
+          "description": "Names of the schedule fields that changed; values are rebootSchedule and shutdownSchedule."
+        },
+        {
+          "fieldId": 2,
+          "name": "source",
+          "type": "enum",
+          "required": false,
+          "enumValues": [
+            "remoteApp",
+            "localPanel",
+            "devicePolicy",
+            "adapter",
+            "unknown"
+          ],
+          "description": "Change source; omitted or unknown means the device cannot attribute the change."
+        },
+        {
+          "fieldId": 3,
+          "name": "reason",
+          "type": "enum",
+          "required": false,
+          "enumValues": [
+            "schedule_updated",
+            "restore_default",
+            "unknown"
+          ],
+          "description": "Change reason; schedule_updated (changed via system.setRebootSchedule or system.setShutdownSchedule) and restore_default (factory reset returned the schedule to defaults)."
+        },
+        {
+          "fieldId": 4,
+          "name": "stateRevision",
+          "type": "uint32",
+          "required": false,
+          "description": "Monotonic schedule state revision used for multi-client sync and event deduplication."
+        },
+        {
+          "fieldId": 5,
+          "name": "rebootSchedule",
+          "type": "SystemSchedule",
+          "required": false,
+          "description": "Post-change reboot schedule snapshot; present when changedFields contains rebootSchedule."
+        },
+        {
+          "fieldId": 6,
+          "name": "shutdownSchedule",
+          "type": "SystemSchedule",
+          "required": false,
+          "description": "Post-change shutdown schedule snapshot; present when changedFields contains shutdownSchedule."
+        }
+      ]
+    },
+    {
+      "name": "SystemLifecycleCapability",
+      "kind": "object",
+      "description": "Capability descriptor for system.lifecycle.",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "supportsRebootSchedule",
+          "type": "bool",
+          "required": true,
+          "description": "Whether the device supports the timed reboot schedule methods (system.getRebootSchedule and system.setRebootSchedule)."
+        },
+        {
+          "fieldId": 2,
+          "name": "supportsShutdownSchedule",
+          "type": "bool",
+          "required": true,
+          "description": "Whether the device supports the timed shutdown schedule methods (system.getShutdownSchedule and system.setShutdownSchedule)."
+        },
+        {
+          "fieldId": 3,
+          "name": "supportedTriggerTypes",
+          "type": "array",
+          "required": true,
+          "array": {
+            "itemType": "string"
+          },
+          "description": "Supported trigger types as a subset of the SystemSchedule.triggerType enum values (currently weekly)."
         }
       ]
     },
@@ -20183,7 +20419,7 @@
     },
     {
       "name": "software.setConfig",
-      "description": "Set a configuration fragment of a software object using partial update semantics; fields absent from the payload are left unchanged.",
+      "description": "Set a configuration fragment of a software object using partial update semantics; fields absent from the payload are left unchanged. When a changed field requires a restart to take effect (currently LauncherConfig.kioskMode), the device restarts itself after sending the success response and emitting the software.configChanged event.",
       "methodId": 5890,
       "bitOffset": 1,
       "domain": "software",
@@ -20215,7 +20451,7 @@
     },
     {
       "name": "software.resetConfig",
-      "description": "Restore the runtime configuration of a software object to the current-version defaults for the given target. Only resets the specified software object; system-level factory reset is handled by system.restoreFactorySettings and does not trigger a device reboot.",
+      "description": "Restore the runtime configuration of a software object to the current-version defaults for the given target. Only resets the specified software object; system-level factory reset is handled by system.restoreFactorySettings. Restoring defaults itself does not reboot the device; when the restored value changes kioskMode, the device likewise restarts itself after sending the success response and emitting the software.configChanged event.",
       "methodId": 5891,
       "bitOffset": 2,
       "domain": "software",
@@ -20807,6 +21043,128 @@
         "INVALID_ARGUMENT",
         "INVALID_STATE",
         "BUSY"
+      ]
+    },
+    {
+      "name": "system.getRebootSchedule",
+      "description": "Return the currently stored reboot schedule; when no schedule has been configured the device returns the factory default schedule. The schedule is returned in its stored form, so when the caller omitted timezone the result also omits timezone and the device does not fill it in.",
+      "methodId": 769,
+      "bitOffset": 0,
+      "domain": "system",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "Empty"
+      },
+      "response": {
+        "type": "SystemRebootScheduleResult"
+      },
+      "encodings": [
+        "json",
+        "tlv"
+      ],
+      "capabilities": [
+        "system.lifecycle"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "INTERNAL_ERROR"
+      ]
+    },
+    {
+      "name": "system.setRebootSchedule",
+      "description": "Fully replace the reboot schedule; the operation is idempotent and the validated stored schedule is returned. A time not matching the required HH:mm pattern, days values outside 1-7 (1=Monday) or duplicated values, or an invalid IANA timezone returns INVALID_ARGUMENT without storing. When this schedule and the other enabled schedule resolve to the same instant in their effective timezones the request returns INVALID_STATE and nothing is stored. The device MUST serialize validation and storage of set requests so that two concurrently arriving sets cannot bypass the conflict check. If the two schedules still fire at the same instant for another reason (for example a local panel change), the device executes only the reboot and skips that shutdown occurrence. The device SHOULD rate-limit schedule-triggered actions with a product-defined minimum interval, and SHOULD require that a newly set or changed schedule first fires only after a product-defined lead time has elapsed since being stored; the occurrence that exceeds the limit is skipped. Setting the schedule requires caller authorization, otherwise PERMISSION_DENIED. Repeating an unchanged schedule succeeds without emitting an event. To swap the fire times of the two schedules, first disable the shutdown schedule, then set the reboot schedule, then re-enable the shutdown schedule; the two set calls are not atomic, so a failed step can simply be retried.",
+      "methodId": 770,
+      "bitOffset": 1,
+      "domain": "system",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "SystemSetRebootScheduleParams"
+      },
+      "response": {
+        "type": "SystemRebootScheduleResult"
+      },
+      "encodings": [
+        "json",
+        "tlv"
+      ],
+      "capabilities": [
+        "system.lifecycle"
+      ],
+      "events": [
+        "system.lifecycleStateChanged"
+      ],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "INTERNAL_ERROR",
+        "INVALID_ARGUMENT",
+        "INVALID_STATE",
+        "PERMISSION_DENIED"
+      ]
+    },
+    {
+      "name": "system.getShutdownSchedule",
+      "description": "Return the currently stored shutdown schedule; when no schedule has been configured the device returns the factory default schedule. The schedule is returned in its stored form, so when the caller omitted timezone the result also omits timezone and the device does not fill it in.",
+      "methodId": 771,
+      "bitOffset": 2,
+      "domain": "system",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "Empty"
+      },
+      "response": {
+        "type": "SystemShutdownScheduleResult"
+      },
+      "encodings": [
+        "json",
+        "tlv"
+      ],
+      "capabilities": [
+        "system.lifecycle"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "INTERNAL_ERROR"
+      ]
+    },
+    {
+      "name": "system.setShutdownSchedule",
+      "description": "Fully replace the shutdown schedule; the operation is idempotent and the validated stored schedule is returned. A time not matching the required HH:mm pattern, days values outside 1-7 (1=Monday) or duplicated values, or an invalid IANA timezone returns INVALID_ARGUMENT without storing. When this schedule and the other enabled schedule resolve to the same instant in their effective timezones the request returns INVALID_STATE and nothing is stored. The device MUST serialize validation and storage of set requests so that two concurrently arriving sets cannot bypass the conflict check. If the two schedules still fire at the same instant for another reason (for example a local panel change), the device executes only the reboot and skips that shutdown occurrence. The device SHOULD rate-limit schedule-triggered actions with a product-defined minimum interval, and SHOULD require that a newly set or changed schedule first fires only after a product-defined lead time has elapsed since being stored; the occurrence that exceeds the limit is skipped. Setting the schedule requires caller authorization, otherwise PERMISSION_DENIED. Repeating an unchanged schedule succeeds without emitting an event. After a scheduled shutdown the device stays off; AXTP does not define scheduled power-on in this round, so callers enable this schedule only when a power-on path exists.",
+      "methodId": 772,
+      "bitOffset": 3,
+      "domain": "system",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "SystemSetShutdownScheduleParams"
+      },
+      "response": {
+        "type": "SystemShutdownScheduleResult"
+      },
+      "encodings": [
+        "json",
+        "tlv"
+      ],
+      "capabilities": [
+        "system.lifecycle"
+      ],
+      "events": [
+        "system.lifecycleStateChanged"
+      ],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "INTERNAL_ERROR",
+        "INVALID_ARGUMENT",
+        "INVALID_STATE",
+        "PERMISSION_DENIED"
       ]
     },
     {
@@ -21976,6 +22334,26 @@
       ],
       "capabilities": [
         "stream.flowControl"
+      ]
+    },
+    {
+      "name": "system.lifecycleStateChanged",
+      "description": "Emitted only when the stored reboot or shutdown schedule actually changes; a set that leaves the stored schedule unchanged emits nothing. reason is schedule_updated for set-triggered changes and restore_default for factory restore. The event carries the post-change schedule snapshot so callers can reconcile without an extra get.",
+      "eventId": 769,
+      "bitOffset": 0,
+      "domain": "system",
+      "since": "1.0.0",
+      "status": "draft",
+      "payload": {
+        "type": "SystemLifecycleStateChangedEvent"
+      },
+      "severity": "info",
+      "trigger": [
+        "system.setRebootSchedule",
+        "system.setShutdownSchedule"
+      ],
+      "capabilities": [
+        "system.lifecycle"
       ]
     },
     {
@@ -24038,6 +24416,16 @@
       "status": "draft",
       "type": "object",
       "schema": "StreamFlowControlCapabilities"
+    },
+    {
+      "name": "system.lifecycle",
+      "description": "Device supports timed reboot and shutdown schedule query, full-replacement set, and schedule change notification.",
+      "capabilityId": 769,
+      "domain": "system",
+      "since": "1.0.0",
+      "status": "draft",
+      "type": "object",
+      "schema": "SystemLifecycleCapability"
     },
     {
       "name": "video.stream",
