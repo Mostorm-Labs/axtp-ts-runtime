@@ -49,7 +49,7 @@
 | device | 4 | 1 |
 | firmware | 4 | 2 |
 | input | 2 | 0 |
-| license | 5 | 0 |
+| license | 7 | 0 |
 | network | 18 | 8 |
 | signage | 6 | 1 |
 | software | 6 | 2 |
@@ -237,9 +237,10 @@ Generated capabilities are the feature-level switches that runtimes and devices 
 | 0x1702 | software.updatePolicy | software | draft | object | SoftwareUpdatePolicyCapability | Device supports reading, setting, and resetting the automatic update policy of software objects (such as the Launcher) and emitting update policy change notifications. |
 | 0x1801 | sport.eventDetection | sport | draft | object | SportEventDetectionCapabilities | Device supports cross-sport event detection capability discovery, per-sport toggle control, runtime state events, and unified sport event delivery. |
 | 0x1802 | sport.basketball | sport | draft | object | SportBasketballCapability | Device supports basketball shot and goal event semantics through sport.eventDetection. |
-| 0x1901 | license.registration | license | draft | object | LicenseRegistrationCapabilities | Device registers its identity after successful connection identification and accepts asynchronous automatic issuance. |
+| 0x1901 | license.registration | license | draft | object | LicenseRegistrationCapabilities | Device registers its identity after successful connection identification and accepts credentials that the platform issues asynchronously from its online plan evaluation. |
 | 0x1902 | license.credentialDelivery | license | draft | object | LicenseCredentialDeliveryCapabilities | Device receives signed credentials, verifies and installs them atomically, and reports delivery receipts. |
 | 0x1903 | license.reconciliation | license | draft | object | LicenseReconciliationCapabilities | Device persists the held credential version pair and reports it for reconciliation and pre-delivery probes. |
+| 0x1904 | license.planSelfService | license | draft | object | LicensePlanSelfServiceCapabilities | Device supports querying its effective plan and applying for a trial over AXTP without user login. |
 
 ## Generated Method Index
 
@@ -252,7 +253,7 @@ The generated registry groups methods by domain. Each method keeps a stable `bit
 | device | 0: device.getInfo<br>1: device.getPairingCode<br>2: device.getEnrollmentState<br>3: device.setEnrollmentState |
 | firmware | 0: firmware.getUpdateCapabilities<br>1: firmware.beginUpdate<br>3: firmware.getUpdateState<br>2: firmware.finishUpdate |
 | input | 0: input.openStream<br>1: input.closeStream |
-| license | 0: license.registerIdentity<br>1: license.reportReceipt<br>2: license.reconcile<br>3: license.deliverCredential<br>4: license.resolveCredential |
+| license | 0: license.registerIdentity<br>1: license.reportReceipt<br>2: license.reconcile<br>3: license.deliverCredential<br>4: license.resolveCredential<br>5: license.applyTrial<br>6: license.getCurrentPlan |
 | network | 2: network.getIpConfig<br>3: network.setIpConfig<br>5: network.getWifiConfig<br>6: network.setWifiConfig<br>7: network.scanWifi<br>8: network.connectWifi<br>9: network.disconnectWifi<br>10: network.getWifiState<br>12: network.getApConfig<br>13: network.setApConfig<br>15: network.startAp<br>16: network.stopAp<br>14: network.getApState<br>0: network.getInterfaces<br>1: network.getInterfaceInfo<br>4: network.getWifiCapabilities<br>11: network.getApCapabilities<br>17: network.getApClients |
 | signage | 0: signage.getPlaylistCapabilities<br>1: signage.getPlaylistConfig<br>2: signage.setPlaylistConfig<br>3: signage.resetPlaylistConfig<br>4: signage.getPlaylistItemUrl<br>5: signage.getPlaylistItem |
 | software | 0: software.getConfig<br>1: software.setConfig<br>2: software.resetConfig<br>3: software.getUpdatePolicy<br>4: software.setUpdatePolicy<br>5: software.resetUpdatePolicy |
@@ -2735,12 +2736,14 @@ Type: `InputCloseStreamResult`
 - [license.reconcile](#licensereconcile)
 - [license.deliverCredential](#licensedelivercredential)
 - [license.resolveCredential](#licenseresolvecredential)
+- [license.applyTrial](#licenseapplytrial)
+- [license.getCurrentPlan](#licensegetcurrentplan)
 
 ---
 
 ### license.registerIdentity
 
-Register the device subject from the dual-form connection identity (idempotent); the platform assigns the deviceId on first registration and accepts automatic entitlement issuance.
+Return the deviceId and registration status for the device resolved from the dual-form connection identity (idempotent). Ignores request fields and does not trigger plan issuance.
 
 - Method ID: `0x1901`
 - Domain: `license`
@@ -2750,7 +2753,7 @@ Register the device subject from the dual-form connection identity (idempotent);
 - Encodings: `json`
 - Required Capabilities: `license.registration`
 - Possible Events: `None`
-- Possible Errors: `SUCCESS`, `INTERNAL_ERROR`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_DISABLED`
+- Possible Errors: `SUCCESS`, `BUSY`, `INTERNAL_ERROR`, `LICENSE_IDENTITY_INVALID`
 
 #### Request Fields
 
@@ -2766,13 +2769,13 @@ Type: `RegisterIdentityResult`
 | ---- | :---: | :---: | ---- | :---: | ---- |
 | deviceId | String | 0x01 | Platform-assigned device subject identifier (axldev_ followed by 32 lowercase hex), returned on registration; the device must persist it and self-report it on later connections (non-authoritative reference; the authoritative identity is the identity_value public key). | maxLength=40 | N/A |
 | status | Enum | 0x02 | New registration or idempotent hit on an existing subject. | enum=REGISTERED/EXISTING | N/A |
-| credentialPending | Boolean | 0x03 | True when the ledger still has unconverged credential state; the credential arrives via push or a later reconcile. | None | N/A |
+| credentialPending | Boolean | 0x03 | True when the latest effective credential still awaits device confirmation or a credential change is pending issuance. | None | N/A |
 
 ---
 
 ### license.reportReceipt
 
-Report an install/export/reject receipt for a delivery attempt; accepted only when it correlates to a real platform delivery.
+Report a receipt for a delivery attempt. Ignore EXPORTED, duplicate receipts, uncorrelated receipts, and rejections not targeting the latest unconfirmed credential.
 
 - Method ID: `0x1902`
 - Domain: `license`
@@ -2782,7 +2785,7 @@ Report an install/export/reject receipt for a delivery attempt; accepted only wh
 - Encodings: `json`
 - Required Capabilities: `license.credentialDelivery`
 - Possible Events: `None`
-- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `INTERNAL_ERROR`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`, `LICENSE_DEVICE_DISABLED`
+- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `BUSY`, `INTERNAL_ERROR`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`
 
 #### Request Fields
 
@@ -2794,7 +2797,7 @@ Type: `ReportReceiptParams`
 | credentialId | String | 0x02 | Credential artifact the receipt refers to. | maxLength=36 | N/A |
 | outcome | Enum | 0x03 | Install confirmation, offline export record, or rejection. | enum=INSTALLED/EXPORTED/REJECTED | N/A |
 | ?errorCode | String | 0x04 | Required when outcome is REJECTED; currently the only rejection cause is LICENSE_CREDENTIAL_STALE. | maxLength=64 | Omit if not used. |
-| ?deliveryRef | String | 0x05 | Echo of the platform deliveryId; may be omitted for offline exports, where acceptance is validated by credentialId lookup. | maxLength=64 | Omit if not used. |
+| ?deliveryRef | String | 0x05 | Echo of the platform deliveryId when available. EXPORTED receipts are ignored regardless of whether this field is present. | maxLength=64 | Omit if not used. |
 
 #### Response Fields
 
@@ -2808,7 +2811,7 @@ Type: `ReportReceiptResult`
 
 ### license.reconcile
 
-Pull-channel reconciliation on device online/reconnect; compares the held credential version pair against the ledger and answers in one of three forms.
+Reconcile the held credential on device online or reconnect. If the device is ahead, accept reissue at a strictly higher version without returning a credential; reject without changes if no higher version is representable.
 
 - Method ID: `0x1903`
 - Domain: `license`
@@ -2818,7 +2821,7 @@ Pull-channel reconciliation on device online/reconnect; compares the held creden
 - Encodings: `json`
 - Required Capabilities: `license.reconciliation`
 - Possible Events: `None`
-- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `INTERNAL_ERROR`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`, `LICENSE_CREDENTIAL_STALE`, `LICENSE_DEVICE_DISABLED`
+- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `BUSY`, `INTERNAL_ERROR`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`
 
 #### Request Fields
 
@@ -2905,6 +2908,74 @@ Type: `ResolveCredentialResult`
 | ---- | :---: | :---: | ---- | :---: | ---- |
 | hasCredential | Boolean | 0x01 | Whether the device currently holds a credential. | None | N/A |
 | ?version | LicenseVersionPair | 0x02 | Held version pair; required when hasCredential is true. | None | Omit if not used. |
+
+---
+
+### license.applyTrial
+
+Apply once per device lifetime for the trial plan of the device bound to the session. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only. A committed grant may have a pending credential.
+
+- Method ID: `0x1906`
+- Domain: `license`
+- bitOffset: `5`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `license.planSelfService`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `BUSY`, `INTERNAL_ERROR`, `SEC_AUTH_REQUIRED`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`, `LICENSE_DEVICE_NOT_BOUND`, `LICENSE_TRIAL_ALREADY_USED`, `LICENSE_PLAN_UNAVAILABLE`
+
+#### Request Fields
+
+Type: `Empty`
+
+No fields.
+
+#### Response Fields
+
+Type: `ApplyTrialResult`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| outcome | Enum | 0x01 | GRANTED for a new grant; ALREADY_ACTIVE for an existing valid trial whose times are unchanged. | enum=GRANTED/ALREADY_ACTIVE | N/A |
+| plan | LicensePlanSummary | 0x02 | Active trial plan summary; planKind is TRIAL. | None | N/A |
+| credentialPending | Boolean | 0x03 | True when issuance or delivery of the credential has not yet converged. | None | N/A |
+
+---
+
+### license.getCurrentPlan
+
+Query the effective plan in real time (TRIAL > FREE > NONE) and trial history for the device bound to the session, without returning entitlements. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only.
+
+- Method ID: `0x1907`
+- Domain: `license`
+- bitOffset: `6`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `license.planSelfService`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `BUSY`, `INTERNAL_ERROR`, `SEC_AUTH_REQUIRED`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`
+
+#### Request Fields
+
+Type: `Empty`
+
+No fields.
+
+#### Response Fields
+
+Type: `GetCurrentPlanResult`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| planKind | Enum | 0x01 | Effective plan, preferring an active TRIAL over an active FREE plan, otherwise NONE. | enum=NONE/FREE/TRIAL | N/A |
+| planCode | String \| null | 0x02 | Current plan code; null only for NONE. | maxLength=64, nullable | N/A |
+| planName | String \| null | 0x03 | Current plan display name; null only for NONE. | maxLength=200, nullable | N/A |
+| effectiveAt | String \| null | 0x04 | RFC 3339 UTC second-precision effective timestamp; null only for NONE. | maxLength=32, nullable | N/A |
+| expiresAt | String \| null | 0x05 | RFC 3339 UTC second-precision expiration timestamp for TRIAL; null for perpetual FREE or NONE, distinguished by planKind. | maxLength=32, nullable | N/A |
+| trialClaimed | Boolean | 0x06 | Whether the device has ever received a trial, including expired and revoked trials. | None | N/A |
+| evaluatedAt | String | 0x07 | RFC 3339 UTC second-precision server evaluation timestamp. | maxLength=32 | N/A |
 
 ---
 
@@ -7634,6 +7705,20 @@ Shared credential object reused by deliverCredential params and the reconcile an
 
 ---
 
+## LicensePlanSummary
+
+Summary of an active plan.
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| planKind | Enum | 0x01 | - | enum=FREE/TRIAL | N/A |
+| planCode | String | 0x02 | - | maxLength=64 | N/A |
+| planName | String | 0x03 | - | maxLength=200 | N/A |
+| effectiveAt | String | 0x04 | RFC 3339 UTC second-precision effective timestamp. | maxLength=32 | N/A |
+| expiresAt | String \| null | 0x05 | RFC 3339 UTC second-precision expiration timestamp for TRIAL; null for perpetual FREE. | maxLength=32, nullable | N/A |
+
+---
+
 ## LicenseVersionPair
 
 Shared version pair reused by reconcile params and the resolveCredential answer.
@@ -8186,8 +8271,11 @@ Bounded runtime statistics for a video stream.
 | 0x1408 | SEC_TOKEN_EXPIRED | auth | error | No | draft | Security token expired. |
 | 0x7001 | LICENSE_IDENTITY_INVALID | vendor | error | No | draft | License identity could not be adopted. Cases and device handling — (a) the self-reported value matches neither the identity_value pattern ^[0-9a-f]{128}$ nor the deviceId pattern ^axldev_[0-9a-f]{32}$, which is terminal, so the device rebuilds the local identity and retries; (b) the self-reported deviceId is unknown to the platform, so the device drops the stored deviceId reference and re-registers via the identity_value, keeping the local identity; (c) on reconcile or reportReceipt the request deviceId and the connection identity do not resolve to the same device subject, so the device re-runs registerIdentity to obtain the deviceId, keeping the local identity and the installed credential; (d) the identity_value is already mapped to a non-device subject or the deviceId is already taken by a non-device subject, a platform-side data error. Used by the license business domain. |
 | 0x7002 | LICENSE_DEVICE_NOT_FOUND | vendor | error | No | draft | License subject not found for the given deviceId. Used by the license business domain. |
-| 0x7003 | LICENSE_CREDENTIAL_STALE | vendor | error | No | draft | Credential version is below the device high-water mark (anti-rollback) or signature verification failed. Also returned by license.reconcile when the device-reported version is ahead of the ledger — the device keeps its current credential and waits, and the platform does not deliver in this state. Used by the license business domain. |
-| 0x7004 | LICENSE_DEVICE_DISABLED | vendor | warning | Yes | draft | The device subject is disabled by the platform, which is a recoverable state — the device keeps its local identity, registration reference, and installed credential, retries with backoff, and regains access once the platform re-enables the device. Used by the license business domain. |
+| 0x7003 | LICENSE_CREDENTIAL_STALE | vendor | error | No | draft | Rejection reason reported by the device in the license.deliverCredential result or the corresponding license.reportReceipt request when the credential version is below the device high-water mark or signature verification fails. A valid credential of the same version may be installed again. Used by the license business domain. |
+| 0x7004 | LICENSE_DEVICE_DISABLED | vendor | warning | Yes | deprecated | Historical recoverable device disablement reported by the platform. Retained for compatibility; new license implementations do not send this code. Used by the license business domain. |
+| 0x7005 | LICENSE_DEVICE_NOT_BOUND | vendor | error | No | draft | The platform rejected license.applyTrial because the device is not bound to any workspace. Does not consume trial eligibility. Used by the license business domain. |
+| 0x7006 | LICENSE_TRIAL_ALREADY_USED | vendor | error | No | draft | The platform rejected license.applyTrial because the device's lifetime trial has expired or been revoked. Used by the license business domain. |
+| 0x7007 | LICENSE_PLAN_UNAVAILABLE | vendor | error | No | draft | The platform rejected license.applyTrial because the trial plan is uninitialized, retired, or references a retired catalog item. Does not consume trial eligibility. Used by the license business domain. |
 | 0x7F01 | LEGACY_CMD_UNMAPPED | legacy | error | No | stable | Legacy CmdValue is not mapped to an AXTP method. |
 | 0x7F02 | LEGACY_STATUS_UNMAPPED | legacy | error | No | stable | Legacy status is not mapped to an AXTP ErrorCode. |
 | 0x7F03 | LEGACY_PAYLOAD_INVALID | legacy | error | No | stable | Legacy payload is invalid. |

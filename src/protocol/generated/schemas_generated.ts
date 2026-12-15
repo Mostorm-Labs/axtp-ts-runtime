@@ -1928,6 +1928,35 @@ export interface LicenseReconciliationCapabilities {
   persistentHeldVersion: boolean;
 }
 
+export interface ApplyTrialResult {
+  outcome: string;
+  plan: LicensePlanSummary;
+  credentialPending: boolean;
+}
+
+export interface GetCurrentPlanResult {
+  planKind: string;
+  planCode: string | null;
+  planName: string | null;
+  effectiveAt: string | null;
+  expiresAt: string | null;
+  trialClaimed: boolean;
+  evaluatedAt: string;
+}
+
+export interface LicensePlanSummary {
+  planKind: string;
+  planCode: string;
+  planName: string;
+  effectiveAt: string;
+  expiresAt: string | null;
+}
+
+export interface LicensePlanSelfServiceCapabilities {
+  supportsPlanQuery: boolean;
+  supportsTrialApplication: boolean;
+}
+
 export interface NetworkGetInterfacesParams {
   includeDisabled?: boolean;
 }
