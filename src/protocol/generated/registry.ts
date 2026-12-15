@@ -129,6 +129,8 @@ export const METHOD_REGISTRY = {
   "license.reconcile": { id: 0x1903, status: "draft", bitOffset: 2, request: typeOnly<AxtpSchemas.ReconcileParams>(), response: typeOnly<AxtpSchemas.ReconcileResult>() },
   "license.deliverCredential": { id: 0x1904, status: "draft", bitOffset: 3, request: typeOnly<AxtpSchemas.DeliverCredentialParams>(), response: typeOnly<AxtpSchemas.DeliverCredentialResult>() },
   "license.resolveCredential": { id: 0x1905, status: "draft", bitOffset: 4, request: typeOnly<AxtpSchemas.ResolveCredentialParams>(), response: typeOnly<AxtpSchemas.ResolveCredentialResult>() },
+  "license.applyTrial": { id: 0x1906, status: "draft", bitOffset: 5, request: typeOnly<AxtpSchemas.Empty>(), response: typeOnly<AxtpSchemas.ApplyTrialResult>() },
+  "license.getCurrentPlan": { id: 0x1907, status: "draft", bitOffset: 6, request: typeOnly<AxtpSchemas.Empty>(), response: typeOnly<AxtpSchemas.GetCurrentPlanResult>() },
 } satisfies Record<string, { id: number; status: MethodStatus; bitOffset: number; request: unknown; response: unknown }>;
 
 export const EVENT_REGISTRY = {
