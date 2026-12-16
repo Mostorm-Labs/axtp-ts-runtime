@@ -1687,6 +1687,11 @@ export interface DeviceEnrollmentStateChangedEvent {
   triggerId?: string;
 }
 
+export interface DeviceUnenrollParams {
+  reason?: string;
+  message?: string;
+}
+
 export interface DeviceEnrollmentCapability {
   supportsPairingCode?: boolean;
   pairingCodeTtlSeconds?: number;
@@ -1695,6 +1700,7 @@ export interface DeviceEnrollmentCapability {
   supportedPurposes?: string[];
   maxActivePairingCodes?: number;
   pairingCodeLength?: number;
+  supportsLocalUnenroll?: boolean;
 }
 
 export interface FirmwareUpdateCapabilities {

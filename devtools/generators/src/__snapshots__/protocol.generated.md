@@ -46,7 +46,7 @@
 | ---- | ---- | ---- |
 | audio | 9 | 4 |
 | cast | 37 | 22 |
-| device | 4 | 1 |
+| device | 5 | 1 |
 | firmware | 4 | 2 |
 | input | 2 | 0 |
 | license | 7 | 0 |
@@ -204,7 +204,7 @@ Generated capabilities are the feature-level switches that runtimes and devices 
 | 0x0003 | protocol.payload.stream | protocol | stable | bool | - | Device supports STREAM data-plane payloads. |
 | 0x0009 | protocol.reservedRequestIdWidth | protocol | reserved | reserved | - | Historical requestId width negotiation bit; AXTP v1 fixes requestId as uint32. |
 | 0x0101 | device.info | device | draft | object | DeviceInfoCapability | Device supports read-only device information discovery. |
-| 0x0102 | device.enrollment | device | draft | object | DeviceEnrollmentCapability | Device supports pairing-code-based enrollment into backend management, enrollment state query and change, and enrollment state change notifications. |
+| 0x0102 | device.enrollment | device | draft | object | DeviceEnrollmentCapability | Device supports pairing-code-based enrollment into backend management, enrollment state query and change, device-initiated unenroll, and enrollment state change notifications. |
 | 0x0301 | system.lifecycle | system | draft | object | SystemLifecycleCapability | Device supports timed reboot and shutdown schedule query, full-replacement set, and schedule change notification. |
 | 0x0401 | firmware.update | firmware | draft | object | FirmwareUpdateCapabilities | Device supports P0 STREAM-based firmware update sessions. |
 | 0x0501 | stream.flowControl | stream | draft | object | StreamFlowControlCapabilities | Device supports common STREAM runtime flow control, statistics, abort, and clock-report diagnostics. |
@@ -250,7 +250,7 @@ The generated registry groups methods by domain. Each method keeps a stable `bit
 | ---- | ---- |
 | audio | 1: audio.getAlgorithmConfig<br>2: audio.setAlgorithmConfig<br>0: audio.getAlgorithmCapabilities<br>3: audio.resetAlgorithmConfig<br>4: audio.getStreamCapabilities<br>5: audio.openStream<br>6: audio.closeStream<br>7: audio.getStreamState<br>8: audio.getStreamSourceState |
 | cast | 0: cast.getSession<br>1: cast.stopSession<br>2: cast.getAirPlayName<br>3: cast.setAirPlayName<br>4: cast.getAudio<br>5: cast.setAudio<br>6: cast.setMuted<br>7: cast.getPinCodeConfig<br>8: cast.setPinCodeConfig<br>9: cast.setPinCode<br>10: cast.getWindowState<br>11: cast.setWindowState<br>12: cast.getBackendStatus<br>13: cast.restartBackend<br>14: cast.getFlowControlState<br>15: cast.setRenderFps<br>16: cast.setFlowPolicy<br>17: cast.getStatus<br>18: cast.setAudioDelay<br>19: cast.setVideoStreamParams<br>20: cast.getControlCapabilities<br>21: cast.stopPresentation<br>22: cast.setSessionAudioEnabled<br>23: cast.getControlOperation<br>24: cast.setPresentationSettings<br>25: cast.getWebCastBackendState<br>26: cast.setPresentationFocus<br>27: cast.getTouchbackState<br>28: cast.setTouchbackEnabled<br>30: cast.setTouchbackResolutionPreference<br>31: cast.getInputMode<br>32: cast.setInputMode<br>33: cast.getTouchbackMaster<br>34: cast.setTouchbackMaster<br>35: cast.getReceiverSettings<br>36: cast.setReceiverSettings<br>37: cast.restoreReceiverSettings |
-| device | 0: device.getInfo<br>1: device.getPairingCode<br>2: device.getEnrollmentState<br>3: device.setEnrollmentState |
+| device | 0: device.getInfo<br>1: device.getPairingCode<br>2: device.getEnrollmentState<br>3: device.setEnrollmentState<br>4: device.unenroll |
 | firmware | 0: firmware.getUpdateCapabilities<br>1: firmware.beginUpdate<br>3: firmware.getUpdateState<br>2: firmware.finishUpdate |
 | input | 0: input.openStream<br>1: input.closeStream |
 | license | 0: license.registerIdentity<br>1: license.reportReceipt<br>2: license.reconcile<br>3: license.deliverCredential<br>4: license.resolveCredential<br>5: license.applyTrial<br>6: license.getCurrentPlan |
@@ -2324,6 +2324,7 @@ Type: `CastReceiverSettingsWriteResult`
 - [device.getPairingCode](#devicegetpairingcode)
 - [device.getEnrollmentState](#devicegetenrollmentstate)
 - [device.setEnrollmentState](#devicesetenrollmentstate)
+- [device.unenroll](#deviceunenroll)
 
 ---
 
@@ -2441,7 +2442,7 @@ Type: `DeviceEnrollmentInfo`
 
 ### device.setEnrollmentState
 
-Set the enrollment state (bind success, unbind, clear failure, or sync server claim). State transitions must follow the enrollment state machine; an invalid transition returns INVALID_STATE. Emitted after the state actually changes by the device.enrollmentStateChanged event.
+Set the enrollment state (bind success, unbind, clear failure, or sync server claim). State transitions must follow the enrollment state machine; an invalid transition returns INVALID_STATE. Emitted after the state actually changes by the device.enrollmentStateChanged event. When the device is enrolled and the request comes from a session other than the cloud-reverse session, a device that declares supportsLocalUnenroll first calls device.unenroll and responds after the cloud succeeds; a cloud rejection is returned to the caller with its own code (NOT_SUPPORTED when the cloud reports RPC_METHOD_NOT_FOUND); an unreachable or temporarily failing cloud returns UNAVAILABLE.
 
 - Method ID: `0x0104`
 - Domain: `device`
@@ -2451,7 +2452,7 @@ Set the enrollment state (bind success, unbind, clear failure, or sync server cl
 - Encodings: `json`, `tlv`
 - Required Capabilities: `device.enrollment`
 - Possible Events: `device.enrollmentStateChanged`
-- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `INVALID_ARGUMENT`, `INVALID_STATE`, `PERMISSION_DENIED`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `INVALID_ARGUMENT`, `INVALID_STATE`, `PERMISSION_DENIED`, `UNAVAILABLE`, `SEC_AUTH_REQUIRED`
 
 #### Request Fields
 
@@ -2460,7 +2461,7 @@ Type: `DeviceSetEnrollmentStateParams`
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
 | desiredState | Enum | 0x01 | Target state; candidate values include enrolled, unmanaged, failed, and pending. | None | N/A |
-| ?reason | Enum | 0x02 | Change reason; candidate values include pairing_code_used, server_claimed, user_unenrolled, admin_reset, and unknown (default). | None | Omit if not used. |
+| ?reason | Enum | 0x02 | Change reason; candidate values include pairing_code_used, server_claimed, user_unenrolled, admin_reset, device_reset, and unknown (default). | None | Omit if not used. |
 | ?endpoint | DeviceEnrollmentEndpointSummary | 0x03 | Endpoint summary associated with a successful enrollment. Required when desiredState is enrolled. | None | Omit if not used. |
 | ?message | String | 0x04 | Failure, unbind, or repair detail. Required when desiredState is failed. | maxLength=512 | Omit if not used. |
 
@@ -2470,8 +2471,42 @@ Type: `DeviceSetEnrollmentStateResult`
 
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
-| state | DeviceEnrollmentInfo | 0x01 | Enrollment state after the operation. | None | N/A |
-| ?disconnectExpected | Boolean | 0x02 | Whether the unbind or reset is expected to cause a connection change. true only when desiredState is unmanaged and the device needs to close the management session; false for all other transitions. | None | Default: false |
+| state | DeviceEnrollmentInfo | 0x01 | Enrollment state after the operation. For device.unenroll, unmanaged: the cloud-side enrollment is released while the device still completes its local unenrolling cleanup. | None | N/A |
+| ?disconnectExpected | Boolean | 0x02 | Whether the unbind or reset is expected to cause a connection change. For device.setEnrollmentState, true only when desiredState is unmanaged and the device needs to close the management session; false for all other transitions. For device.unenroll, true when the management session is expected to close after the release. | None | Default: false |
+
+---
+
+### device.unenroll
+
+Device-initiated unenroll over the cloud-reverse channel. The cloud releases the enrollment of the device bound to the current session; the device enters unenrolling only after the success response and then cleans up locally. The device MUST set m.dst to the cloud service Endpoint ID. Identity is taken from the trusted session binding, not from parameters. Idempotent per device: the call succeeds again when the device has no active enrollment on the cloud. A workspace policy that forbids device-initiated unenroll returns PERMISSION_DENIED.
+
+- Method ID: `0x0105`
+- Domain: `device`
+- bitOffset: `4`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `device.enrollment`
+- Possible Events: `device.enrollmentStateChanged`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `INVALID_ARGUMENT`, `INVALID_STATE`, `PERMISSION_DENIED`, `BUSY`, `SEC_AUTH_REQUIRED`, `INTERNAL_ERROR`, `UNAVAILABLE`
+
+#### Request Fields
+
+Type: `DeviceUnenrollParams`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| ?reason | Enum | 0x01 | Unenroll reason reported by the device; candidate values include user_unenrolled (default), device_reset, and unknown. An unrecognized value is treated as unknown. | None | Omit if not used. |
+| ?message | String | 0x02 | Human-readable unenroll detail for audit, such as the on-device operation that triggered it. | maxLength=512 | Omit if not used. |
+
+#### Response Fields
+
+Type: `DeviceSetEnrollmentStateResult`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| state | DeviceEnrollmentInfo | 0x01 | Enrollment state after the operation. For device.unenroll, unmanaged: the cloud-side enrollment is released while the device still completes its local unenrolling cleanup. | None | N/A |
+| ?disconnectExpected | Boolean | 0x02 | Whether the unbind or reset is expected to cause a connection change. For device.setEnrollmentState, true only when desiredState is unmanaged and the device needs to close the management session; false for all other transitions. For device.unenroll, true when the management session is expected to close after the release. | None | Default: false |
 
 ---
 
@@ -5768,7 +5803,7 @@ Type: `CastTouchbackMasterChangedEvent`
 
 ### device.enrollmentStateChanged
 
-Emitted after device.setEnrollmentState actually changes the enrollment state, or after a device-internal policy modifies it (e.g. pairing code expiry fallback, server-side revoke).
+Emitted after device.setEnrollmentState actually changes the enrollment state, after device.unenroll succeeds and the device enters unenrolling or finishes cleanup, or after a device-internal policy modifies it (e.g. pairing code expiry fallback, server-side revoke).
 
 - Event ID: `0x0102`
 - Domain: `device`
@@ -5776,7 +5811,7 @@ Emitted after device.setEnrollmentState actually changes the enrollment state, o
 - Status: `draft`
 - Severity: `info`
 - Added in v1.0.0
-- Trigger: `device.setEnrollmentState`
+- Trigger: `device.setEnrollmentState`, `device.unenroll`
 - Required Capabilities: `device.enrollment`
 
 #### Payload Fields
@@ -5787,8 +5822,8 @@ Type: `DeviceEnrollmentStateChangedEvent`
 | ---- | :---: | :---: | ---- | :---: | ---- |
 | state | DeviceEnrollmentInfo | 0x01 | Enrollment state after the change. | None | N/A |
 | ?previousState | Enum | 0x02 | State enum value (not a full object) before the change; candidate values are the same DeviceEnrollmentInfo.state set. | None | Omit if not used. |
-| ?reason | Enum | 0x03 | Change reason; candidate values include pairing_code_used, server_claimed, user_unenrolled, admin_reset, and unknown (default). | None | Omit if not used. |
-| ?triggerMethod | Enum | 0x04 | Operation type that triggered the change; candidate values include setEnrollmentState (explicit call), getPairingCode (indirect, for code-expiry fallback), and server_sync (device-internal such as code-expiry rollback or server-side revoke). triggerId MUST be omitted when triggerMethod is server_sync. [REVIEW-ADOPTED-SCOPED] | None | Omit if not used. |
+| ?reason | Enum | 0x03 | Change reason; candidate values include pairing_code_used, server_claimed, user_unenrolled, admin_reset, device_reset, and unknown (default). | None | Omit if not used. |
+| ?triggerMethod | Enum | 0x04 | Operation type that triggered the change; candidate values include setEnrollmentState (explicit call), unenroll (device-initiated unenroll whose request succeeded), getPairingCode (indirect, for code-expiry fallback), and server_sync (device-internal such as code-expiry rollback or server-side revoke). triggerId MUST be omitted when triggerMethod is server_sync. [REVIEW-ADOPTED-SCOPED] | None | Omit if not used. |
 | ?triggerId | String | 0x05 | RPC request id of the triggering operation. Omitted when triggerMethod is server_sync. [REVIEW-ADOPTED-SCOPED] | maxLength=64 | Omit if not used. |
 
 ---

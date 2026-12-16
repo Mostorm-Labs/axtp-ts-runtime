@@ -11016,7 +11016,7 @@
           "name": "reason",
           "type": "enum",
           "required": false,
-          "description": "Change reason; candidate values include pairing_code_used, server_claimed, user_unenrolled, admin_reset, and unknown (default)."
+          "description": "Change reason; candidate values include pairing_code_used, server_claimed, user_unenrolled, admin_reset, device_reset, and unknown (default)."
         },
         {
           "fieldId": 3,
@@ -11038,14 +11038,14 @@
     {
       "name": "DeviceSetEnrollmentStateResult",
       "kind": "object",
-      "description": "Result of device.setEnrollmentState; carries the post-operation enrollment snapshot.",
+      "description": "Result of device.setEnrollmentState and device.unenroll; carries the post-operation enrollment snapshot.",
       "fields": [
         {
           "fieldId": 1,
           "name": "state",
           "type": "DeviceEnrollmentInfo",
           "required": true,
-          "description": "Enrollment state after the operation."
+          "description": "Enrollment state after the operation. For device.unenroll, unmanaged: the cloud-side enrollment is released while the device still completes its local unenrolling cleanup."
         },
         {
           "fieldId": 2,
@@ -11053,7 +11053,7 @@
           "type": "bool",
           "required": false,
           "default": false,
-          "description": "Whether the unbind or reset is expected to cause a connection change. true only when desiredState is unmanaged and the device needs to close the management session; false for all other transitions."
+          "description": "Whether the unbind or reset is expected to cause a connection change. For device.setEnrollmentState, true only when desiredState is unmanaged and the device needs to close the management session; false for all other transitions. For device.unenroll, true when the management session is expected to close after the release."
         }
       ]
     },
@@ -11081,14 +11081,14 @@
           "name": "reason",
           "type": "enum",
           "required": false,
-          "description": "Change reason; candidate values include pairing_code_used, server_claimed, user_unenrolled, admin_reset, and unknown (default)."
+          "description": "Change reason; candidate values include pairing_code_used, server_claimed, user_unenrolled, admin_reset, device_reset, and unknown (default)."
         },
         {
           "fieldId": 4,
           "name": "triggerMethod",
           "type": "enum",
           "required": false,
-          "description": "Operation type that triggered the change; candidate values include setEnrollmentState (explicit call), getPairingCode (indirect, for code-expiry fallback), and server_sync (device-internal such as code-expiry rollback or server-side revoke). triggerId MUST be omitted when triggerMethod is server_sync. [REVIEW-ADOPTED-SCOPED]"
+          "description": "Operation type that triggered the change; candidate values include setEnrollmentState (explicit call), unenroll (device-initiated unenroll whose request succeeded), getPairingCode (indirect, for code-expiry fallback), and server_sync (device-internal such as code-expiry rollback or server-side revoke). triggerId MUST be omitted when triggerMethod is server_sync. [REVIEW-ADOPTED-SCOPED]"
         },
         {
           "fieldId": 5,
@@ -11097,6 +11097,28 @@
           "required": false,
           "maxLength": 64,
           "description": "RPC request id of the triggering operation. Omitted when triggerMethod is server_sync. [REVIEW-ADOPTED-SCOPED]"
+        }
+      ]
+    },
+    {
+      "name": "DeviceUnenrollParams",
+      "kind": "object",
+      "description": "Request for device.unenroll. The target device is always the device bound to the session; the request carries no target parameter.",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "reason",
+          "type": "enum",
+          "required": false,
+          "description": "Unenroll reason reported by the device; candidate values include user_unenrolled (default), device_reset, and unknown. An unrecognized value is treated as unknown."
+        },
+        {
+          "fieldId": 2,
+          "name": "message",
+          "type": "string",
+          "required": false,
+          "maxLength": 512,
+          "description": "Human-readable unenroll detail for audit, such as the on-device operation that triggered it."
         }
       ]
     },
@@ -11163,6 +11185,13 @@
           "max": 8,
           "default": 6,
           "description": "Pairing code character length. Default 6. [REVIEW-ADOPTED-SCOPED]"
+        },
+        {
+          "fieldId": 8,
+          "name": "supportsLocalUnenroll",
+          "type": "bool",
+          "required": false,
+          "description": "Whether the device supports initiating unenroll from the device itself through device.unenroll."
         }
       ]
     },
@@ -19449,7 +19478,7 @@
     },
     {
       "name": "device.setEnrollmentState",
-      "description": "Set the enrollment state (bind success, unbind, clear failure, or sync server claim). State transitions must follow the enrollment state machine; an invalid transition returns INVALID_STATE. Emitted after the state actually changes by the device.enrollmentStateChanged event.",
+      "description": "Set the enrollment state (bind success, unbind, clear failure, or sync server claim). State transitions must follow the enrollment state machine; an invalid transition returns INVALID_STATE. Emitted after the state actually changes by the device.enrollmentStateChanged event. When the device is enrolled and the request comes from a session other than the cloud-reverse session, a device that declares supportsLocalUnenroll first calls device.unenroll and responds after the cloud succeeds; a cloud rejection is returned to the caller with its own code (NOT_SUPPORTED when the cloud reports RPC_METHOD_NOT_FOUND); an unreachable or temporarily failing cloud returns UNAVAILABLE.",
       "methodId": 260,
       "bitOffset": 3,
       "domain": "device",
@@ -19476,7 +19505,44 @@
         "NOT_SUPPORTED",
         "INVALID_ARGUMENT",
         "INVALID_STATE",
-        "PERMISSION_DENIED"
+        "PERMISSION_DENIED",
+        "UNAVAILABLE",
+        "SEC_AUTH_REQUIRED"
+      ]
+    },
+    {
+      "name": "device.unenroll",
+      "description": "Device-initiated unenroll over the cloud-reverse channel. The cloud releases the enrollment of the device bound to the current session; the device enters unenrolling only after the success response and then cleans up locally. The device MUST set m.dst to the cloud service Endpoint ID. Identity is taken from the trusted session binding, not from parameters. Idempotent per device: the call succeeds again when the device has no active enrollment on the cloud. A workspace policy that forbids device-initiated unenroll returns PERMISSION_DENIED.",
+      "methodId": 261,
+      "bitOffset": 4,
+      "domain": "device",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "DeviceUnenrollParams"
+      },
+      "response": {
+        "type": "DeviceSetEnrollmentStateResult"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "device.enrollment"
+      ],
+      "events": [
+        "device.enrollmentStateChanged"
+      ],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "INVALID_ARGUMENT",
+        "INVALID_STATE",
+        "PERMISSION_DENIED",
+        "BUSY",
+        "SEC_AUTH_REQUIRED",
+        "INTERNAL_ERROR",
+        "UNAVAILABLE"
       ]
     },
     {
@@ -22158,7 +22224,7 @@
     },
     {
       "name": "device.enrollmentStateChanged",
-      "description": "Emitted after device.setEnrollmentState actually changes the enrollment state, or after a device-internal policy modifies it (e.g. pairing code expiry fallback, server-side revoke).",
+      "description": "Emitted after device.setEnrollmentState actually changes the enrollment state, after device.unenroll succeeds and the device enters unenrolling or finishes cleanup, or after a device-internal policy modifies it (e.g. pairing code expiry fallback, server-side revoke).",
       "eventId": 258,
       "bitOffset": 0,
       "domain": "device",
@@ -22169,7 +22235,8 @@
       },
       "severity": "info",
       "trigger": [
-        "device.setEnrollmentState"
+        "device.setEnrollmentState",
+        "device.unenroll"
       ],
       "capabilities": [
         "device.enrollment"
@@ -24524,7 +24591,7 @@
     },
     {
       "name": "device.enrollment",
-      "description": "Device supports pairing-code-based enrollment into backend management, enrollment state query and change, and enrollment state change notifications.",
+      "description": "Device supports pairing-code-based enrollment into backend management, enrollment state query and change, device-initiated unenroll, and enrollment state change notifications.",
       "capabilityId": 258,
       "domain": "device",
       "since": "1.0.0",
