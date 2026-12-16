@@ -59,6 +59,7 @@ export enum MethodId {
   DeviceGetPairingCode = 0x0102,
   DeviceGetEnrollmentState = 0x0103,
   DeviceSetEnrollmentState = 0x0104,
+  DeviceUnenroll = 0x0105,
   SystemGetRebootSchedule = 0x0301,
   SystemSetRebootSchedule = 0x0302,
   SystemGetShutdownSchedule = 0x0303,

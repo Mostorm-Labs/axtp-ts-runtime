@@ -17,6 +17,7 @@ export const METHOD_REGISTRY = {
   "device.getPairingCode": { id: 0x0102, status: "draft", bitOffset: 1, request: typeOnly<AxtpSchemas.DeviceGetPairingCodeParams>(), response: typeOnly<AxtpSchemas.DevicePairingCodeInfo>() },
   "device.getEnrollmentState": { id: 0x0103, status: "draft", bitOffset: 2, request: typeOnly<AxtpSchemas.DeviceGetEnrollmentStateParams>(), response: typeOnly<AxtpSchemas.DeviceEnrollmentInfo>() },
   "device.setEnrollmentState": { id: 0x0104, status: "draft", bitOffset: 3, request: typeOnly<AxtpSchemas.DeviceSetEnrollmentStateParams>(), response: typeOnly<AxtpSchemas.DeviceSetEnrollmentStateResult>() },
+  "device.unenroll": { id: 0x0105, status: "draft", bitOffset: 4, request: typeOnly<AxtpSchemas.DeviceUnenrollParams>(), response: typeOnly<AxtpSchemas.DeviceSetEnrollmentStateResult>() },
   "system.getRebootSchedule": { id: 0x0301, status: "draft", bitOffset: 0, request: typeOnly<AxtpSchemas.SystemGetRebootScheduleParams>(), response: typeOnly<AxtpSchemas.SystemRebootScheduleResult>() },
   "system.setRebootSchedule": { id: 0x0302, status: "draft", bitOffset: 1, request: typeOnly<AxtpSchemas.SystemSetRebootScheduleParams>(), response: typeOnly<AxtpSchemas.SystemRebootScheduleResult>() },
   "system.getShutdownSchedule": { id: 0x0303, status: "draft", bitOffset: 2, request: typeOnly<AxtpSchemas.SystemGetShutdownScheduleParams>(), response: typeOnly<AxtpSchemas.SystemShutdownScheduleResult>() },
