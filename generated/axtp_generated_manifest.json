@@ -1,23 +1,23 @@
 {
-  "generatedAt": "2026-12-16T08:31:53Z",
+  "generatedAt": "2026-12-18T07:01:44Z",
   "generator": {
     "name": "@axtp/ts-runtime-generator",
     "version": "1.0.0",
-    "commit": "d351ee9cd82e6f00626de26b78993808886512e0"
+    "commit": "0a270098f1a12c0c8a43fdf9082f876c68856a21"
   },
   "axtpSpec": {
     "repository": "https://github.com/Mostorm-Labs/axtp",
-    "tag": "spec/v0.26.0",
-    "version": "0.26.0",
-    "commit": "cd2ff59b1b6d8cda25e1064e81aca3e480821b77"
+    "tag": "spec/v0.27.0",
+    "version": "0.27.0",
+    "commit": "d051c10a616ee9002506798f5d6611615e70b66a"
   },
   "runtime": {
     "name": "axtp-ts-runtime",
-    "version": "0.26.0.0",
-    "commit": "d351ee9cd82e6f00626de26b78993808886512e0"
+    "version": "0.27.0.0",
+    "commit": "0a270098f1a12c0c8a43fdf9082f876c68856a21"
   },
   "inputs": {
-    "registryHash": "sha256:76507474162492a6872a5040f210533abd6d7126a0b1a29f973d2a6ea0241516",
+    "registryHash": "sha256:e3e6cd6c4446406c6b644e3d9cc8992696486ff4a94fa97b9f61e266dc2e8ee0",
     "schemasHash": null,
     "conformanceHash": "sha256:19207fb9a528d95aac838cba30a87d3be7b1e14901dad1e0c5f37984422daaa3"
   }

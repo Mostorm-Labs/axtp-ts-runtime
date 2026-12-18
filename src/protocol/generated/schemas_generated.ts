@@ -1859,6 +1859,10 @@ export interface InputMouseConstraints {
   continuousScroll: boolean;
 }
 
+export interface RequestTrialExpiryReminderResult {
+  outcome: string;
+}
+
 export interface RegisterIdentityResult {
   deviceId: string;
   status: string;
@@ -1961,6 +1965,7 @@ export interface LicensePlanSummary {
 export interface LicensePlanSelfServiceCapabilities {
   supportsPlanQuery: boolean;
   supportsTrialApplication: boolean;
+  supportsTrialExpiryReminder?: boolean;
 }
 
 export interface NetworkGetInterfacesParams {
@@ -2806,6 +2811,52 @@ export interface SystemLifecycleCapability {
   supportsRebootSchedule: boolean;
   supportsShutdownSchedule: boolean;
   supportedTriggerTypes: string[];
+}
+
+export interface GetScriptExecutionCapabilitiesParams {
+
+}
+
+export interface GetScriptExecutionCapabilitiesResult {
+  capability: ScriptExecutionCapability;
+}
+
+export interface CreateScriptExecutionParams {
+  executionId: string;
+  interpreter: string;
+  script: string;
+}
+
+export interface ScriptExecutionRef {
+  executionId: string;
+}
+
+export interface ScriptExecutionSnapshot {
+  executionId: string;
+  state: string;
+  cancelRequested?: boolean;
+  exitCode?: number;
+  reason?: string;
+}
+
+export interface ScriptExecutionResult {
+  executionId: string;
+  state: string;
+  cancelRequested?: boolean;
+  exitCode?: number;
+  reason?: string;
+  stdout?: string;
+  stderr?: string;
+  truncated?: boolean;
+}
+
+export interface ScriptExecutionCapability {
+  enabled: boolean;
+  interpreters: string[];
+  maxScriptBytes: number;
+  maxOutputBytes: number;
+  executionTimeLimitMs: number;
+  resultRetentionMs: number;
 }
 
 export interface VideoGetStreamCapabilitiesParams {

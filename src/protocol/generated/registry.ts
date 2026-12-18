@@ -22,6 +22,10 @@ export const METHOD_REGISTRY = {
   "system.setRebootSchedule": { id: 0x0302, status: "draft", bitOffset: 1, request: typeOnly<AxtpSchemas.SystemSetRebootScheduleParams>(), response: typeOnly<AxtpSchemas.SystemRebootScheduleResult>() },
   "system.getShutdownSchedule": { id: 0x0303, status: "draft", bitOffset: 2, request: typeOnly<AxtpSchemas.SystemGetShutdownScheduleParams>(), response: typeOnly<AxtpSchemas.SystemShutdownScheduleResult>() },
   "system.setShutdownSchedule": { id: 0x0304, status: "draft", bitOffset: 3, request: typeOnly<AxtpSchemas.SystemSetShutdownScheduleParams>(), response: typeOnly<AxtpSchemas.SystemShutdownScheduleResult>() },
+  "system.getScriptExecutionCapabilities": { id: 0x0305, status: "draft", bitOffset: 4, request: typeOnly<AxtpSchemas.GetScriptExecutionCapabilitiesParams>(), response: typeOnly<AxtpSchemas.GetScriptExecutionCapabilitiesResult>() },
+  "system.createScriptExecution": { id: 0x0306, status: "draft", bitOffset: 5, request: typeOnly<AxtpSchemas.CreateScriptExecutionParams>(), response: typeOnly<AxtpSchemas.ScriptExecutionSnapshot>() },
+  "system.getScriptExecution": { id: 0x0307, status: "draft", bitOffset: 6, request: typeOnly<AxtpSchemas.ScriptExecutionRef>(), response: typeOnly<AxtpSchemas.ScriptExecutionResult>() },
+  "system.cancelScriptExecution": { id: 0x0308, status: "draft", bitOffset: 7, request: typeOnly<AxtpSchemas.ScriptExecutionRef>(), response: typeOnly<AxtpSchemas.ScriptExecutionSnapshot>() },
   "firmware.getUpdateCapabilities": { id: 0x0401, status: "draft", bitOffset: 0, request: typeOnly<AxtpSchemas.Empty>(), response: typeOnly<AxtpSchemas.FirmwareUpdateCapabilities>() },
   "firmware.beginUpdate": { id: 0x0402, status: "draft", bitOffset: 1, request: typeOnly<AxtpSchemas.BeginUpdateParams>(), response: typeOnly<AxtpSchemas.BeginUpdateResult>() },
   "firmware.getUpdateState": { id: 0x0408, status: "draft", bitOffset: 3, request: typeOnly<AxtpSchemas.GetUpdateStateParams>(), response: typeOnly<AxtpSchemas.FirmwareUpdateState>() },
@@ -132,6 +136,7 @@ export const METHOD_REGISTRY = {
   "license.resolveCredential": { id: 0x1905, status: "draft", bitOffset: 4, request: typeOnly<AxtpSchemas.ResolveCredentialParams>(), response: typeOnly<AxtpSchemas.ResolveCredentialResult>() },
   "license.applyTrial": { id: 0x1906, status: "draft", bitOffset: 5, request: typeOnly<AxtpSchemas.Empty>(), response: typeOnly<AxtpSchemas.ApplyTrialResult>() },
   "license.getCurrentPlan": { id: 0x1907, status: "draft", bitOffset: 6, request: typeOnly<AxtpSchemas.Empty>(), response: typeOnly<AxtpSchemas.GetCurrentPlanResult>() },
+  "license.requestTrialExpiryReminder": { id: 0x1908, status: "draft", bitOffset: 7, request: typeOnly<AxtpSchemas.Empty>(), response: typeOnly<AxtpSchemas.RequestTrialExpiryReminderResult>() },
 } satisfies Record<string, { id: number; status: MethodStatus; bitOffset: number; request: unknown; response: unknown }>;
 
 export const EVENT_REGISTRY = {
