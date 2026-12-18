@@ -64,6 +64,10 @@ export enum MethodId {
   SystemSetRebootSchedule = 0x0302,
   SystemGetShutdownSchedule = 0x0303,
   SystemSetShutdownSchedule = 0x0304,
+  SystemGetScriptExecutionCapabilities = 0x0305,
+  SystemCreateScriptExecution = 0x0306,
+  SystemGetScriptExecution = 0x0307,
+  SystemCancelScriptExecution = 0x0308,
   FirmwareGetUpdateCapabilities = 0x0401,
   FirmwareBeginUpdate = 0x0402,
   FirmwareGetUpdateState = 0x0408,
@@ -174,6 +178,7 @@ export enum MethodId {
   LicenseResolveCredential = 0x1905,
   LicenseApplyTrial = 0x1906,
   LicenseGetCurrentPlan = 0x1907,
+  LicenseRequestTrialExpiryReminder = 0x1908,
 }
 
 export enum EventId {
@@ -385,6 +390,8 @@ export enum ErrorCode {
   LicenseDeviceNotBound = 0x7005,
   LicenseTrialAlreadyUsed = 0x7006,
   LicensePlanUnavailable = 0x7007,
+  LicenseTrialReminderNotEligible = 0x7008,
+  LicenseAdminEmailUnavailable = 0x7009,
   LegacyCmdUnmapped = 0x7F01,
   LegacyStatusUnmapped = 0x7F02,
   LegacyPayloadInvalid = 0x7F03,
@@ -403,6 +410,7 @@ export enum CapabilityId {
   DeviceInfo = 0x0101,
   DeviceEnrollment = 0x0102,
   SystemLifecycle = 0x0301,
+  SystemScriptExecution = 0x0302,
   FirmwareUpdate = 0x0401,
   StreamFlowControl = 0x0501,
   VideoStream = 0x0801,

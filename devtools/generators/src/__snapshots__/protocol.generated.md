@@ -49,13 +49,13 @@
 | device | 5 | 1 |
 | firmware | 4 | 2 |
 | input | 2 | 0 |
-| license | 7 | 0 |
+| license | 8 | 0 |
 | network | 18 | 8 |
 | signage | 6 | 1 |
 | software | 6 | 2 |
 | sport | 7 | 2 |
 | stream | 8 | 4 |
-| system | 4 | 1 |
+| system | 8 | 1 |
 | video | 6 | 3 |
 
 ## Overview
@@ -206,6 +206,7 @@ Generated capabilities are the feature-level switches that runtimes and devices 
 | 0x0101 | device.info | device | draft | object | DeviceInfoCapability | Device supports read-only device information discovery. |
 | 0x0102 | device.enrollment | device | draft | object | DeviceEnrollmentCapability | Device supports pairing-code-based enrollment into backend management, enrollment state query and change, device-initiated unenroll, and enrollment state change notifications. |
 | 0x0301 | system.lifecycle | system | draft | object | SystemLifecycleCapability | Device supports timed reboot and shutdown schedule query, full-replacement set, and schedule change notification. |
+| 0x0302 | system.scriptExecution | system | draft | object | ScriptExecutionCapability | All four methods require an authenticated, encrypted, authorized AXTP-WS-CLOUD-REVERSE management session in APP_READY. Verify target, current permissions and original task scope on each operation, including duplicate creates and after rebinding. Deny unauthorized access without disclosing task data. Require local opt-in, restricted execution identity and CPU, memory, process count, runtime and output limits. Never launch if controls cannot be established or substitute a privileged identity. Install independent timeout protection before launch. On startup confirmation timeout initiate cleanup immediately. Keep the slot occupied until all task processes have stopped. Disconnect does not stop tasks. Never resume execution after restart. Deduplication lasts only while records exist. Restart can lose results. Require explicit administrator confirmation of duplicate side effects before manually rerunning with a new ID. No rollback guarantee, events or STREAM. |
 | 0x0401 | firmware.update | firmware | draft | object | FirmwareUpdateCapabilities | Device supports P0 STREAM-based firmware update sessions. |
 | 0x0501 | stream.flowControl | stream | draft | object | StreamFlowControlCapabilities | Device supports common STREAM runtime flow control, statistics, abort, and clock-report diagnostics. |
 | 0x0801 | video.stream | video | draft | object | VideoStreamCapabilities | Device supports real-time video STREAM setup, close, state, source state, key frame requests, and stats events. |
@@ -240,7 +241,7 @@ Generated capabilities are the feature-level switches that runtimes and devices 
 | 0x1901 | license.registration | license | draft | object | LicenseRegistrationCapabilities | Device registers its identity after successful connection identification and accepts credentials that the platform issues asynchronously from its online plan evaluation. |
 | 0x1902 | license.credentialDelivery | license | draft | object | LicenseCredentialDeliveryCapabilities | Device receives signed credentials, verifies and installs them atomically, and reports delivery receipts. |
 | 0x1903 | license.reconciliation | license | draft | object | LicenseReconciliationCapabilities | Device persists the held credential version pair and reports it for reconciliation and pre-delivery probes. |
-| 0x1904 | license.planSelfService | license | draft | object | LicensePlanSelfServiceCapabilities | Device supports querying its effective plan and applying for a trial over AXTP without user login. |
+| 0x1904 | license.planSelfService | license | draft | object | LicensePlanSelfServiceCapabilities | Device supports querying its effective plan and applying for a trial over AXTP without user login. User-initiated trial expiry reminders are optional. |
 
 ## Generated Method Index
 
@@ -253,13 +254,13 @@ The generated registry groups methods by domain. Each method keeps a stable `bit
 | device | 0: device.getInfo<br>1: device.getPairingCode<br>2: device.getEnrollmentState<br>3: device.setEnrollmentState<br>4: device.unenroll |
 | firmware | 0: firmware.getUpdateCapabilities<br>1: firmware.beginUpdate<br>3: firmware.getUpdateState<br>2: firmware.finishUpdate |
 | input | 0: input.openStream<br>1: input.closeStream |
-| license | 0: license.registerIdentity<br>1: license.reportReceipt<br>2: license.reconcile<br>3: license.deliverCredential<br>4: license.resolveCredential<br>5: license.applyTrial<br>6: license.getCurrentPlan |
+| license | 0: license.registerIdentity<br>1: license.reportReceipt<br>2: license.reconcile<br>3: license.deliverCredential<br>4: license.resolveCredential<br>5: license.applyTrial<br>6: license.getCurrentPlan<br>7: license.requestTrialExpiryReminder |
 | network | 2: network.getIpConfig<br>3: network.setIpConfig<br>5: network.getWifiConfig<br>6: network.setWifiConfig<br>7: network.scanWifi<br>8: network.connectWifi<br>9: network.disconnectWifi<br>10: network.getWifiState<br>12: network.getApConfig<br>13: network.setApConfig<br>15: network.startAp<br>16: network.stopAp<br>14: network.getApState<br>0: network.getInterfaces<br>1: network.getInterfaceInfo<br>4: network.getWifiCapabilities<br>11: network.getApCapabilities<br>17: network.getApClients |
 | signage | 0: signage.getPlaylistCapabilities<br>1: signage.getPlaylistConfig<br>2: signage.setPlaylistConfig<br>3: signage.resetPlaylistConfig<br>4: signage.getPlaylistItemUrl<br>5: signage.getPlaylistItem |
 | software | 0: software.getConfig<br>1: software.setConfig<br>2: software.resetConfig<br>3: software.getUpdatePolicy<br>4: software.setUpdatePolicy<br>5: software.resetUpdatePolicy |
 | sport | 0: sport.getEventDetectionCapabilities<br>1: sport.getEventDetectionConfig<br>2: sport.setEventDetectionConfig<br>3: sport.getGoalShotWatermarkConfig<br>4: sport.setGoalShotWatermarkConfig<br>5: sport.getEventClipConfig<br>6: sport.setEventClipConfig |
 | stream | 0: stream.getCapabilities<br>1: stream.getState<br>2: stream.getStats<br>3: stream.ack<br>4: stream.windowUpdate<br>5: stream.pause<br>6: stream.resume<br>7: stream.abort |
-| system | 0: system.getRebootSchedule<br>1: system.setRebootSchedule<br>2: system.getShutdownSchedule<br>3: system.setShutdownSchedule |
+| system | 0: system.getRebootSchedule<br>1: system.setRebootSchedule<br>2: system.getShutdownSchedule<br>3: system.setShutdownSchedule<br>4: system.getScriptExecutionCapabilities<br>5: system.createScriptExecution<br>6: system.getScriptExecution<br>7: system.cancelScriptExecution |
 | video | 1: video.openStream<br>2: video.closeStream<br>3: video.getStreamState<br>0: video.getStreamCapabilities<br>4: video.getStreamSourceState<br>5: video.requestKeyFrame |
 
 # Methods
@@ -2773,6 +2774,7 @@ Type: `InputCloseStreamResult`
 - [license.resolveCredential](#licenseresolvecredential)
 - [license.applyTrial](#licenseapplytrial)
 - [license.getCurrentPlan](#licensegetcurrentplan)
+- [license.requestTrialExpiryReminder](#licenserequesttrialexpiryreminder)
 
 ---
 
@@ -3011,6 +3013,36 @@ Type: `GetCurrentPlanResult`
 | expiresAt | String \| null | 0x05 | RFC 3339 UTC second-precision expiration timestamp for TRIAL; null for perpetual FREE or NONE, distinguished by planKind. | maxLength=32, nullable | N/A |
 | trialClaimed | Boolean | 0x06 | Whether the device has ever received a trial, including expired and revoked trials. | None | N/A |
 | evaluatedAt | String | 0x07 | RFC 3339 UTC second-precision server evaluation timestamp. | maxLength=32 | N/A |
+
+---
+
+### license.requestTrialExpiryReminder
+
+On explicit user action, request an email reminder for all active administrators with valid email addresses in the session-bound device's current workspace. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only. The cloud requires an active trial with more than zero and at most 7 days remaining by server time. Atomically queue at most one task per device, workspace and trial in a rolling 24-hour period. ACCEPTED means committed for asynchronous delivery, not delivered. ALREADY_REQUESTED queues no duplicate.
+
+- Method ID: `0x1908`
+- Domain: `license`
+- bitOffset: `7`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `license.planSelfService`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `BUSY`, `INTERNAL_ERROR`, `SEC_AUTH_REQUIRED`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`, `LICENSE_DEVICE_NOT_BOUND`, `LICENSE_TRIAL_REMINDER_NOT_ELIGIBLE`, `LICENSE_ADMIN_EMAIL_UNAVAILABLE`
+
+#### Request Fields
+
+Type: `Empty`
+
+No fields.
+
+#### Response Fields
+
+Type: `RequestTrialExpiryReminderResult`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| outcome | Enum | 0x01 | - | enum=ACCEPTED/ALREADY_REQUESTED | N/A |
 
 ---
 
@@ -4667,6 +4699,10 @@ Type: `StreamActionResult`
 - [system.setRebootSchedule](#systemsetrebootschedule)
 - [system.getShutdownSchedule](#systemgetshutdownschedule)
 - [system.setShutdownSchedule](#systemsetshutdownschedule)
+- [system.getScriptExecutionCapabilities](#systemgetscriptexecutioncapabilities)
+- [system.createScriptExecution](#systemcreatescriptexecution)
+- [system.getScriptExecution](#systemgetscriptexecution)
+- [system.cancelScriptExecution](#systemcancelscriptexecution)
 
 ---
 
@@ -4791,6 +4827,149 @@ Type: `SystemShutdownScheduleResult`
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
 | schedule | SystemSchedule | 0x01 | The stored shutdown schedule (factory default when nothing has been configured). | None | N/A |
+
+---
+
+### system.getScriptExecutionCapabilities
+
+Read local policy and limits without side effects, including enabled=false when disabled. Refresh before initial dispatch and before new work after reconnect. Existing tasks can be queried directly.
+
+- Method ID: `0x0305`
+- Domain: `system`
+- bitOffset: `4`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `system.scriptExecution`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `PERMISSION_DENIED`
+
+#### Request Fields
+
+Type: `Empty`
+
+No fields.
+
+#### Response Fields
+
+Type: `GetScriptExecutionCapabilitiesResult`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| capability | ScriptExecutionCapability | 0x01 | Device capability descriptor. | None | N/A |
+
+---
+
+### system.createScriptExecution
+
+Accept asynchronously without a device queue. Check current authorization and original task scope before returning an existing snapshot. While a record exists, identical decoded interpreter and script return its current snapshot even when busy or disabled. Conflicting content is INVALID_ARGUMENT. For new work, reject disabled policy or unsupported interpreter with NOT_SUPPORTED, oversize input with CAPABILITY_LIMIT_EXCEEDED, and occupied slot, unconfirmed cleanup or full cache with BUSY. Atomically deduplicate, reserve the single slot and result space and register before launch. Freeze scope, interpreter, restricted identity and limits. Only the dispatcher that durably changed pending to acceptance unknown may send once. Never automatically replay an uncertain create, including after restart. Query the same executionId instead. Requeue only on a matching BUSY with no earlier uncertain send, no known acceptance and a valid uncanceled task.
+
+- Method ID: `0x0306`
+- Domain: `system`
+- bitOffset: `5`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `system.scriptExecution`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `PERMISSION_DENIED`, `INVALID_ARGUMENT`, `CAPABILITY_LIMIT_EXCEEDED`, `BUSY`
+
+#### Request Fields
+
+Type: `CreateScriptExecutionParams`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| executionId | String | 0x01 | Globally unique platform task ID matching ^[A-Za-z0-9_-]{1,64}$, never reused. Independent of RPC id and not an authorization credential. | maxLength=64 | N/A |
+| interpreter | Enum | 0x02 | Select a locally supported interpreter. Never fall back to another interpreter. | enum=shell/powershell | N/A |
+| script | String | 0x03 | Nonempty UTF-8 text within maxScriptBytes, without NUL or leading BOM. Preserve whitespace, line endings and Unicode exactly. Never log script text. | None | N/A |
+
+#### Response Fields
+
+Type: `ScriptExecutionSnapshot`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| executionId | String | 0x01 | Globally unique platform task ID matching ^[A-Za-z0-9_-]{1,64}$, never reused. Independent of RPC id and not an authorization credential. | maxLength=64 | N/A |
+| state | Enum | 0x02 | Running includes startup and pending cleanup. All other states are final and require no possible future launch and confirmed exit of the interpreter and all descendants. First established cause wins. Cancellation accepted before timeout yields canceled. Timeout first yields timedOut. | enum=running/succeeded/failed/timedOut/canceled | N/A |
+| ?cancelRequested | Boolean | 0x03 | True once cancellation is accepted, including canceled. Remains true for the record lifetime. | None | Default: false |
+| ?exitCode | Int64 | 0x04 | Required zero for succeeded and nonzero for failed with nonZeroExit. Omit otherwise. | None | Omit if not used. |
+| ?reason | Enum | 0x05 | Required for failed. Use launchFailed for confirmed non-start, launchUnconfirmed for startup confirmation timeout, nonZeroExit for nonzero natural exit and executionError for execution errors or missing exit code. While running only report stopUnconfirmed after the local stop confirmation deadline. Otherwise omit. | enum=launchFailed/launchUnconfirmed/nonZeroExit/executionError/stopUnconfirmed | Omit if not used. |
+
+---
+
+### system.getScriptExecution
+
+Poll by original executionId without extending retention. Return a snapshot during execution and include both streams and truncation atomically at completion. NOT_FOUND cannot prove non-execution. For uncertain acceptance retry reads within a bounded window from dispatch registration, unchanged by restart or reconnect. Preserve known terminal state and report unknown outcome if unresolved. Never regress state or merge conflicting terminal results.
+
+- Method ID: `0x0307`
+- Domain: `system`
+- bitOffset: `6`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `system.scriptExecution`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `PERMISSION_DENIED`, `INVALID_ARGUMENT`, `NOT_FOUND`
+
+#### Request Fields
+
+Type: `ScriptExecutionRef`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| executionId | String | 0x01 | Globally unique platform task ID matching ^[A-Za-z0-9_-]{1,64}$, never reused. Independent of RPC id and not an authorization credential. | maxLength=64 | N/A |
+
+#### Response Fields
+
+Type: `ScriptExecutionResult`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| executionId | String | 0x01 | Globally unique platform task ID matching ^[A-Za-z0-9_-]{1,64}$, never reused. Independent of RPC id and not an authorization credential. | maxLength=64 | N/A |
+| state | Enum | 0x02 | Running includes startup and pending cleanup. All other states are final and require no possible future launch and confirmed exit of the interpreter and all descendants. First established cause wins. Cancellation accepted before timeout yields canceled. Timeout first yields timedOut. | enum=running/succeeded/failed/timedOut/canceled | N/A |
+| ?cancelRequested | Boolean | 0x03 | True once cancellation is accepted, including canceled. Remains true for the record lifetime. | None | Default: false |
+| ?exitCode | Int64 | 0x04 | Required zero for succeeded and nonzero for failed with nonZeroExit. Omit otherwise. | None | Omit if not used. |
+| ?reason | Enum | 0x05 | Required for failed. Use launchFailed for confirmed non-start, launchUnconfirmed for startup confirmation timeout, nonZeroExit for nonzero natural exit and executionError for execution errors or missing exit code. While running only report stopUnconfirmed after the local stop confirmation deadline. Otherwise omit. | enum=launchFailed/launchUnconfirmed/nonZeroExit/executionError/stopUnconfirmed | Omit if not used. |
+| ?stdout | String | 0x06 | Required at completion, empty if absent. At most floor(maxOutputBytes / 2) UTF-8 bytes without borrowing unused capacity. | None | Omit if not used. |
+| ?stderr | String | 0x07 | Required at completion, empty if absent. At most floor(maxOutputBytes / 2) UTF-8 bytes without borrowing unused capacity. | None | Omit if not used. |
+| ?truncated | Boolean | 0x08 | Required at completion. True if either stream lost content due to its limit. | None | Omit if not used. |
+
+---
+
+### system.cancelScriptExecution
+
+Register cancellation and stop asynchronously. Prevent launch if still possible. Return current snapshot on repeated cancellation and preserve terminal results. First established cause wins. Return INVALID_STATE if timeout or launch failure already initiated cleanup and no terminal state is available. NOT_FOUND does not confirm cancellation. Poll to confirm. A pending task withdrawn before dispatch registration is canceled locally.
+
+- Method ID: `0x0308`
+- Domain: `system`
+- bitOffset: `7`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `system.scriptExecution`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `PERMISSION_DENIED`, `INVALID_ARGUMENT`, `NOT_FOUND`, `INVALID_STATE`
+
+#### Request Fields
+
+Type: `ScriptExecutionRef`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| executionId | String | 0x01 | Globally unique platform task ID matching ^[A-Za-z0-9_-]{1,64}$, never reused. Independent of RPC id and not an authorization credential. | maxLength=64 | N/A |
+
+#### Response Fields
+
+Type: `ScriptExecutionSnapshot`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| executionId | String | 0x01 | Globally unique platform task ID matching ^[A-Za-z0-9_-]{1,64}$, never reused. Independent of RPC id and not an authorization credential. | maxLength=64 | N/A |
+| state | Enum | 0x02 | Running includes startup and pending cleanup. All other states are final and require no possible future launch and confirmed exit of the interpreter and all descendants. First established cause wins. Cancellation accepted before timeout yields canceled. Timeout first yields timedOut. | enum=running/succeeded/failed/timedOut/canceled | N/A |
+| ?cancelRequested | Boolean | 0x03 | True once cancellation is accepted, including canceled. Remains true for the record lifetime. | None | Default: false |
+| ?exitCode | Int64 | 0x04 | Required zero for succeeded and nonzero for failed with nonZeroExit. Omit otherwise. | None | Omit if not used. |
+| ?reason | Enum | 0x05 | Required for failed. Use launchFailed for confirmed non-start, launchUnconfirmed for startup confirmation timeout, nonZeroExit for nonzero natural exit and executionError for execution errors or missing exit code. While running only report stopUnconfirmed after the local stop confirmation deadline. Otherwise omit. | enum=launchFailed/launchUnconfirmed/nonZeroExit/executionError/stopUnconfirmed | Omit if not used. |
 
 ---
 
@@ -8308,9 +8487,11 @@ Bounded runtime statistics for a video stream.
 | 0x7002 | LICENSE_DEVICE_NOT_FOUND | vendor | error | No | draft | License subject not found for the given deviceId. Used by the license business domain. |
 | 0x7003 | LICENSE_CREDENTIAL_STALE | vendor | error | No | draft | Rejection reason reported by the device in the license.deliverCredential result or the corresponding license.reportReceipt request when the credential version is below the device high-water mark or signature verification fails. A valid credential of the same version may be installed again. Used by the license business domain. |
 | 0x7004 | LICENSE_DEVICE_DISABLED | vendor | warning | Yes | deprecated | Historical recoverable device disablement reported by the platform. Retained for compatibility; new license implementations do not send this code. Used by the license business domain. |
-| 0x7005 | LICENSE_DEVICE_NOT_BOUND | vendor | error | No | draft | The platform rejected license.applyTrial because the device is not bound to any workspace. Does not consume trial eligibility. Used by the license business domain. |
+| 0x7005 | LICENSE_DEVICE_NOT_BOUND | vendor | error | No | draft | The platform rejected license.applyTrial or license.requestTrialExpiryReminder because the device is not bound to any workspace. Does not consume trial eligibility. |
 | 0x7006 | LICENSE_TRIAL_ALREADY_USED | vendor | error | No | draft | The platform rejected license.applyTrial because the device's lifetime trial has expired or been revoked. Used by the license business domain. |
 | 0x7007 | LICENSE_PLAN_UNAVAILABLE | vendor | error | No | draft | The platform rejected license.applyTrial because the trial plan is uninitialized, retired, or references a retired catalog item. Does not consume trial eligibility. Used by the license business domain. |
+| 0x7008 | LICENSE_TRIAL_REMINDER_NOT_ELIGIBLE | vendor | error | No | draft | The device has no active trial expiring within the next 7 days. |
+| 0x7009 | LICENSE_ADMIN_EMAIL_UNAVAILABLE | vendor | error | No | draft | No active administrator of the device's current workspace has a usable email address for the trial expiry reminder. |
 | 0x7F01 | LEGACY_CMD_UNMAPPED | legacy | error | No | stable | Legacy CmdValue is not mapped to an AXTP method. |
 | 0x7F02 | LEGACY_STATUS_UNMAPPED | legacy | error | No | stable | Legacy status is not mapped to an AXTP ErrorCode. |
 | 0x7F03 | LEGACY_PAYLOAD_INVALID | legacy | error | No | stable | Legacy payload is invalid. |
