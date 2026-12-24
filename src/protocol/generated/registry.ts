@@ -149,6 +149,7 @@ export const METHOD_REGISTRY = {
   "license.applyTrial": { id: 0x1906, status: "draft", bitOffset: 5, request: typeOnly<AxtpSchemas.Empty>(), response: typeOnly<AxtpSchemas.ApplyTrialResult>() },
   "license.getCurrentPlan": { id: 0x1907, status: "draft", bitOffset: 6, request: typeOnly<AxtpSchemas.Empty>(), response: typeOnly<AxtpSchemas.GetCurrentPlanResult>() },
   "license.requestTrialExpiryReminder": { id: 0x1908, status: "draft", bitOffset: 7, request: typeOnly<AxtpSchemas.Empty>(), response: typeOnly<AxtpSchemas.RequestTrialExpiryReminderResult>() },
+  "license.getTrialStatus": { id: 0x1909, status: "draft", bitOffset: 8, request: typeOnly<AxtpSchemas.Empty>(), response: typeOnly<AxtpSchemas.GetTrialStatusResult>() },
 } satisfies Record<string, { id: number; status: MethodStatus; bitOffset: number; request: unknown; response: unknown }>;
 
 export const EVENT_REGISTRY = {

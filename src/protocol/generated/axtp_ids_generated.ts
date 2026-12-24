@@ -191,6 +191,7 @@ export enum MethodId {
   LicenseApplyTrial = 0x1906,
   LicenseGetCurrentPlan = 0x1907,
   LicenseRequestTrialExpiryReminder = 0x1908,
+  LicenseGetTrialStatus = 0x1909,
 }
 
 export enum EventId {
@@ -404,6 +405,9 @@ export enum ErrorCode {
   LicensePlanUnavailable = 0x7007,
   LicenseTrialReminderNotEligible = 0x7008,
   LicenseAdminEmailUnavailable = 0x7009,
+  LicenseTrialExhausted = 0x700A,
+  LicensePlanAlreadyActive = 0x700B,
+  LicenseEntitlementConflict = 0x700C,
   LegacyCmdUnmapped = 0x7F01,
   LegacyStatusUnmapped = 0x7F02,
   LegacyPayloadInvalid = 0x7F03,
@@ -458,5 +462,5 @@ export enum CapabilityId {
   LicenseRegistration = 0x1901,
   LicenseCredentialDelivery = 0x1902,
   LicenseReconciliation = 0x1903,
-  LicensePlanSelfService = 0x1904,
+  LicensePlanService = 0x1904,
 }

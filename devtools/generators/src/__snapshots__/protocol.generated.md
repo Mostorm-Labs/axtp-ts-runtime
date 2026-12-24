@@ -51,7 +51,7 @@
 | device | 5 | 1 |
 | firmware | 4 | 2 |
 | input | 2 | 0 |
-| license | 8 | 0 |
+| license | 9 | 0 |
 | network | 18 | 8 |
 | signage | 6 | 1 |
 | software | 6 | 2 |
@@ -244,7 +244,7 @@ Generated capabilities are the feature-level switches that runtimes and devices 
 | 0x1901 | license.registration | license | draft | object | LicenseRegistrationCapabilities | Device registers its identity after successful connection identification and accepts credentials that the platform issues asynchronously from its online plan evaluation. |
 | 0x1902 | license.credentialDelivery | license | draft | object | LicenseCredentialDeliveryCapabilities | Device receives signed credentials, verifies and installs them atomically, and reports delivery receipts. |
 | 0x1903 | license.reconciliation | license | draft | object | LicenseReconciliationCapabilities | Device persists the held credential version pair and reports it for reconciliation and pre-delivery probes. |
-| 0x1904 | license.planSelfService | license | draft | object | LicensePlanSelfServiceCapabilities | Device supports querying its effective plan and applying for a trial over AXTP without user login. User-initiated trial expiry reminders are optional. |
+| 0x1904 | license.planService | license | draft | object | LicensePlanServiceCapabilities | Device supports plan display and trial application without user login. Trial status queries and user-initiated expiry reminders are independent optional capabilities. |
 
 ## Generated Method Index
 
@@ -258,7 +258,7 @@ The generated registry groups methods by domain. Each method keeps a stable `bit
 | device | 0: device.getInfo<br>1: device.getPairingCode<br>2: device.getEnrollmentState<br>3: device.setEnrollmentState<br>4: device.unenroll |
 | firmware | 0: firmware.getUpdateCapabilities<br>1: firmware.beginUpdate<br>3: firmware.getUpdateState<br>2: firmware.finishUpdate |
 | input | 0: input.openStream<br>1: input.closeStream |
-| license | 0: license.registerIdentity<br>1: license.reportReceipt<br>2: license.reconcile<br>3: license.deliverCredential<br>4: license.resolveCredential<br>5: license.applyTrial<br>6: license.getCurrentPlan<br>7: license.requestTrialExpiryReminder |
+| license | 0: license.registerIdentity<br>1: license.reportReceipt<br>2: license.reconcile<br>3: license.deliverCredential<br>4: license.resolveCredential<br>5: license.applyTrial<br>6: license.getCurrentPlan<br>7: license.requestTrialExpiryReminder<br>8: license.getTrialStatus |
 | network | 2: network.getIpConfig<br>3: network.setIpConfig<br>5: network.getWifiConfig<br>6: network.setWifiConfig<br>7: network.scanWifi<br>8: network.connectWifi<br>9: network.disconnectWifi<br>10: network.getWifiState<br>12: network.getApConfig<br>13: network.setApConfig<br>15: network.startAp<br>16: network.stopAp<br>14: network.getApState<br>0: network.getInterfaces<br>1: network.getInterfaceInfo<br>4: network.getWifiCapabilities<br>11: network.getApCapabilities<br>17: network.getApClients |
 | signage | 0: signage.getPlaylistCapabilities<br>1: signage.getPlaylistConfig<br>2: signage.setPlaylistConfig<br>3: signage.resetPlaylistConfig<br>4: signage.getPlaylistItemUrl<br>5: signage.getPlaylistItem |
 | software | 0: software.getConfig<br>1: software.setConfig<br>2: software.resetConfig<br>3: software.getUpdatePolicy<br>4: software.setUpdatePolicy<br>5: software.resetUpdatePolicy |
@@ -3158,6 +3158,7 @@ Type: `InputCloseStreamResult`
 - [license.applyTrial](#licenseapplytrial)
 - [license.getCurrentPlan](#licensegetcurrentplan)
 - [license.requestTrialExpiryReminder](#licenserequesttrialexpiryreminder)
+- [license.getTrialStatus](#licensegettrialstatus)
 
 ---
 
@@ -3333,7 +3334,7 @@ Type: `ResolveCredentialResult`
 
 ### license.applyTrial
 
-Apply once per device lifetime for the trial plan of the device bound to the session. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only. A committed grant may have a pending credential.
+Apply for a trial for the session-bound device. Recheck getTrialStatus eligibility atomically. The device and workspace share two claims. Only a second new grant requires a workspace. Binding or target changes do not reset history. Concurrent or repeated requests during an active trial return ALREADY_ACTIVE without granting, extending or counting another trial, even at zero remaining claims. Commit before returning GRANTED and issue the credential asynchronously. Rejections consume no claim. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only.
 
 - Method ID: `0x1906`
 - Domain: `license`
@@ -3341,9 +3342,9 @@ Apply once per device lifetime for the trial plan of the device bound to the ses
 - Status: `draft`
 - Added in v1.0.0
 - Encodings: `json`
-- Required Capabilities: `license.planSelfService`
+- Required Capabilities: `license.planService`
 - Possible Events: `None`
-- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `BUSY`, `INTERNAL_ERROR`, `SEC_AUTH_REQUIRED`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`, `LICENSE_DEVICE_NOT_BOUND`, `LICENSE_TRIAL_ALREADY_USED`, `LICENSE_PLAN_UNAVAILABLE`
+- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `BUSY`, `INTERNAL_ERROR`, `SEC_AUTH_REQUIRED`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`, `LICENSE_DEVICE_NOT_BOUND`, `LICENSE_TRIAL_EXHAUSTED`, `LICENSE_PLAN_UNAVAILABLE`, `LICENSE_PLAN_ALREADY_ACTIVE`, `LICENSE_ENTITLEMENT_CONFLICT`
 
 #### Request Fields
 
@@ -3358,14 +3359,13 @@ Type: `ApplyTrialResult`
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
 | outcome | Enum | 0x01 | GRANTED for a new grant; ALREADY_ACTIVE for an existing valid trial whose times are unchanged. | enum=GRANTED/ALREADY_ACTIVE | N/A |
-| plan | LicensePlanSummary | 0x02 | Active trial plan summary; planKind is TRIAL. | None | N/A |
-| credentialPending | Boolean | 0x03 | True when issuance or delivery of the credential has not yet converged. | None | N/A |
+| credentialPending | Boolean | 0x03 | True until the device validly acknowledges the latest credential matching all effective grants and its current version, as in license.registerIdentity. Queuing, sending and older receipts are insufficient. Either value is possible on a retry. | None | N/A |
 
 ---
 
 ### license.getCurrentPlan
 
-Query the effective plan in real time (TRIAL > FREE > NONE) and trial history for the device bound to the session, without returning entitlements. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only.
+Query one active display plan for the session-bound device in real time, ordered by display priority, effective time and License ID, all descending. All active grants still contribute to credential entitlements. Use license.getTrialStatus for trial information. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only.
 
 - Method ID: `0x1907`
 - Domain: `license`
@@ -3373,7 +3373,7 @@ Query the effective plan in real time (TRIAL > FREE > NONE) and trial history fo
 - Status: `draft`
 - Added in v1.0.0
 - Encodings: `json`
-- Required Capabilities: `license.planSelfService`
+- Required Capabilities: `license.planService`
 - Possible Events: `None`
 - Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `BUSY`, `INTERNAL_ERROR`, `SEC_AUTH_REQUIRED`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`
 
@@ -3389,19 +3389,17 @@ Type: `GetCurrentPlanResult`
 
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
-| planKind | Enum | 0x01 | Effective plan, preferring an active TRIAL over an active FREE plan, otherwise NONE. | enum=NONE/FREE/TRIAL | N/A |
-| planCode | String \| null | 0x02 | Current plan code; null only for NONE. | maxLength=64, nullable | N/A |
-| planName | String \| null | 0x03 | Current plan display name; null only for NONE. | maxLength=200, nullable | N/A |
-| effectiveAt | String \| null | 0x04 | RFC 3339 UTC second-precision effective timestamp; null only for NONE. | maxLength=32, nullable | N/A |
-| expiresAt | String \| null | 0x05 | RFC 3339 UTC second-precision expiration timestamp for TRIAL; null for perpetual FREE or NONE, distinguished by planKind. | maxLength=32, nullable | N/A |
-| trialClaimed | Boolean | 0x06 | Whether the device has ever received a trial, including expired and revoked trials. | None | N/A |
+| planCode | String \| null | 0x02 | Non-empty plan code or null without an active grant. | maxLength=64, nullable | N/A |
+| planName | String \| null | 0x03 | Non-empty display name or null without an active grant. | maxLength=200, nullable | N/A |
+| effectiveAt | String \| null | 0x04 | RFC 3339 UTC second-precision inclusive start or null without an active grant. | maxLength=32, nullable | N/A |
+| expiresAt | String \| null | 0x05 | RFC 3339 UTC second-precision exclusive end or null for a perpetual grant or no grant. | maxLength=32, nullable | N/A |
 | evaluatedAt | String | 0x07 | RFC 3339 UTC second-precision server evaluation timestamp. | maxLength=32 | N/A |
 
 ---
 
 ### license.requestTrialExpiryReminder
 
-On explicit user action, request an email reminder for all active administrators with valid email addresses in the session-bound device's current workspace. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only. The cloud requires an active trial with more than zero and at most 7 days remaining by server time. Atomically queue at most one task per device, workspace and trial in a rolling 24-hour period. ACCEPTED means committed for asynchronous delivery, not delivered. ALREADY_REQUESTED queues no duplicate.
+On explicit user action, request an email reminder for all active administrators with valid email addresses in the session-bound device's current workspace. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only. Recheck only the latest successful trial claim. It must have started and must not be revoked. There is no remaining-time restriction, even after expiry. Never fall back to an earlier grant. Require workspace binding and a usable administrator email even for a first trial. Atomically queue at most one task per device, workspace and trial in a rolling 24-hour period. Before sending, recheck the original grant, workspace, recipients and latest claim. Cancel superseded tasks without substituting the new expiry. Each trial has its own deduplication window. ACCEPTED means committed for asynchronous delivery, not delivered. ALREADY_REQUESTED queues no duplicate.
 
 - Method ID: `0x1908`
 - Domain: `license`
@@ -3409,7 +3407,7 @@ On explicit user action, request an email reminder for all active administrators
 - Status: `draft`
 - Added in v1.0.0
 - Encodings: `json`
-- Required Capabilities: `license.planSelfService`
+- Required Capabilities: `license.planService`
 - Possible Events: `None`
 - Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `BUSY`, `INTERNAL_ERROR`, `SEC_AUTH_REQUIRED`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`, `LICENSE_DEVICE_NOT_BOUND`, `LICENSE_TRIAL_REMINDER_NOT_ELIGIBLE`, `LICENSE_ADMIN_EMAIL_UNAVAILABLE`
 
@@ -3426,6 +3424,43 @@ Type: `RequestTrialExpiryReminderResult`
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
 | outcome | Enum | 0x01 | - | enum=ACCEPTED/ALREADY_REQUESTED | N/A |
+
+---
+
+### license.getTrialStatus
+
+Query trial eligibility, history, configured target and active trial for the session-bound device at one server instant. This read neither claims nor reserves a trial. Ineligibility is a successful query. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only.
+
+- Method ID: `0x1909`
+- Domain: `license`
+- bitOffset: `8`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `license.planService`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `INVALID_ARGUMENT`, `BUSY`, `INTERNAL_ERROR`, `SEC_AUTH_REQUIRED`, `LICENSE_IDENTITY_INVALID`, `LICENSE_DEVICE_NOT_FOUND`
+
+#### Request Fields
+
+Type: `Empty`
+
+No fields.
+
+#### Response Fields
+
+Type: `GetTrialStatusResult`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| maxClaims | UInt8 | 0x01 | - | min=2, max=2 | N/A |
+| claimedCount | UInt8 | 0x02 | Successful trial claims including expired and revoked grants. Excludes manual and automatic grants. | min=0, max=2 | N/A |
+| remainingClaims | UInt8 | 0x03 | maxClaims minus claimedCount, independent of present eligibility. | min=0, max=2 | N/A |
+| status | Enum | 0x04 | Return the first matching status in enum order — active trial, both claims used, missing or unissuable target, active target from another source, second claim without a workspace, otherwise eligible. | enum=ACTIVE/EXHAUSTED/UNAVAILABLE/PLAN_ALREADY_ACTIVE/WORKSPACE_REQUIRED/AVAILABLE | N/A |
+| latestTrialStatus | Enum \| null | 0x05 | Latest successful trial by claim order or null if never claimed. Revocation overrides expiry. Never fall back. | enum=ACTIVE/EXPIRED/REVOKED, nullable | N/A |
+| trialPlan | LicenseTrialPlan \| null | 0x06 | Current configured trial target or null if none, independent of the active trial. | nullable | N/A |
+| activeTrial | LicensePlanSummary \| null | 0x07 | Present with non-null expiry exactly when status and latestTrialStatus are both ACTIVE, otherwise null. | nullable | N/A |
+| evaluatedAt | String | 0x08 | RFC 3339 UTC second-precision server evaluation timestamp for the entire result. | maxLength=32 | N/A |
 
 ---
 
@@ -8304,15 +8339,37 @@ Shared credential object reused by deliverCredential params and the reconcile an
 
 ## LicensePlanSummary
 
-Summary of an active plan.
+Active grant with a non-empty code and display name.
 
 | Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
 | ---- | :---: | :---: | ---- | :---: | ---- |
-| planKind | Enum | 0x01 | - | enum=FREE/TRIAL | N/A |
 | planCode | String | 0x02 | - | maxLength=64 | N/A |
 | planName | String | 0x03 | - | maxLength=200 | N/A |
-| effectiveAt | String | 0x04 | RFC 3339 UTC second-precision effective timestamp. | maxLength=32 | N/A |
-| expiresAt | String \| null | 0x05 | RFC 3339 UTC second-precision expiration timestamp for TRIAL; null for perpetual FREE. | maxLength=32, nullable | N/A |
+| effectiveAt | String | 0x04 | RFC 3339 UTC second-precision inclusive start. | maxLength=32 | N/A |
+| expiresAt | String \| null | 0x05 | RFC 3339 UTC second-precision exclusive end. Null only for perpetual grants, never for activeTrial. | maxLength=32, nullable | N/A |
+
+---
+
+## LicenseTrialDuration
+
+UTC calendar months and years clamp to the last day of the target month. The server's actual expiry is authoritative.
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| unit | Enum | 0x01 | - | enum=DAY/MONTH/YEAR | N/A |
+| value | UInt32 | 0x02 | - | min=1 | N/A |
+
+---
+
+## LicenseTrialPlan
+
+Kind: `object`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| planCode | String | 0x01 | Non-empty target plan code. | maxLength=64 | N/A |
+| planName | String | 0x02 | Non-empty target plan name. | maxLength=200 | N/A |
+| duration | LicenseTrialDuration | 0x03 | - | None | N/A |
 
 ---
 
@@ -8870,11 +8927,14 @@ Bounded runtime statistics for a video stream.
 | 0x7002 | LICENSE_DEVICE_NOT_FOUND | vendor | error | No | draft | License subject not found for the given deviceId. Used by the license business domain. |
 | 0x7003 | LICENSE_CREDENTIAL_STALE | vendor | error | No | draft | Rejection reason reported by the device in the license.deliverCredential result or the corresponding license.reportReceipt request when the credential version is below the device high-water mark or signature verification fails. A valid credential of the same version may be installed again. Used by the license business domain. |
 | 0x7004 | LICENSE_DEVICE_DISABLED | vendor | warning | Yes | deprecated | Historical recoverable device disablement reported by the platform. Retained for compatibility; new license implementations do not send this code. Used by the license business domain. |
-| 0x7005 | LICENSE_DEVICE_NOT_BOUND | vendor | error | No | draft | The platform rejected license.applyTrial or license.requestTrialExpiryReminder because the device is not bound to any workspace. Does not consume trial eligibility. |
-| 0x7006 | LICENSE_TRIAL_ALREADY_USED | vendor | error | No | draft | The platform rejected license.applyTrial because the device's lifetime trial has expired or been revoked. Used by the license business domain. |
-| 0x7007 | LICENSE_PLAN_UNAVAILABLE | vendor | error | No | draft | The platform rejected license.applyTrial because the trial plan is uninitialized, retired, or references a retired catalog item. Does not consume trial eligibility. Used by the license business domain. |
-| 0x7008 | LICENSE_TRIAL_REMINDER_NOT_ELIGIBLE | vendor | error | No | draft | The device has no active trial expiring within the next 7 days. |
+| 0x7005 | LICENSE_DEVICE_NOT_BOUND | vendor | error | No | draft | A workspace is required for a second new grant via license.applyTrial or for license.requestTrialExpiryReminder. No claim is consumed. |
+| 0x7006 | LICENSE_TRIAL_ALREADY_USED | vendor | error | No | deprecated | Historical license.applyTrial rejection retained for compatibility. New implementations never send this code. Use LICENSE_TRIAL_EXHAUSTED for exhausted claims. |
+| 0x7007 | LICENSE_PLAN_UNAVAILABLE | vendor | error | No | draft | The license.applyTrial target is missing, uninitialized, has no entitlements, is retired or references a retired catalog item. |
+| 0x7008 | LICENSE_TRIAL_REMINDER_NOT_ELIGIBLE | vendor | error | No | draft | No trial has been claimed or the latest trial has not started or was revoked. Expiry alone does not prevent license.requestTrialExpiryReminder. |
 | 0x7009 | LICENSE_ADMIN_EMAIL_UNAVAILABLE | vendor | error | No | draft | No active administrator of the device's current workspace has a usable email address for the trial expiry reminder. |
+| 0x700A | LICENSE_TRIAL_EXHAUSTED | vendor | error | No | draft | The device has used both trial claims and has no active trial when calling license.applyTrial. |
+| 0x700B | LICENSE_PLAN_ALREADY_ACTIVE | vendor | error | No | draft | The device already holds an active grant of the license.applyTrial target from another source. |
+| 0x700C | LICENSE_ENTITLEMENT_CONFLICT | vendor | error | No | draft | Granting the license.applyTrial target would combine conflicting entitlements or exceed an entitlement limit. |
 | 0x7F01 | LEGACY_CMD_UNMAPPED | legacy | error | No | stable | Legacy CmdValue is not mapped to an AXTP method. |
 | 0x7F02 | LEGACY_STATUS_UNMAPPED | legacy | error | No | stable | Legacy status is not mapped to an AXTP ErrorCode. |
 | 0x7F03 | LEGACY_PAYLOAD_INVALID | legacy | error | No | stable | Legacy payload is invalid. |

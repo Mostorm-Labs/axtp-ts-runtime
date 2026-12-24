@@ -12558,7 +12558,7 @@
     {
       "name": "ApplyTrialResult",
       "kind": "object",
-      "description": "Trial plan application result for the calling device.",
+      "description": "Only the grant outcome and independent credential synchronization state for the calling device.",
       "fields": [
         {
           "fieldId": 1,
@@ -12572,38 +12572,19 @@
           "description": "GRANTED for a new grant; ALREADY_ACTIVE for an existing valid trial whose times are unchanged."
         },
         {
-          "fieldId": 2,
-          "name": "plan",
-          "type": "LicensePlanSummary",
-          "required": true,
-          "description": "Active trial plan summary; planKind is TRIAL."
-        },
-        {
           "fieldId": 3,
           "name": "credentialPending",
           "type": "bool",
           "required": true,
-          "description": "True when issuance or delivery of the credential has not yet converged."
+          "description": "True until the device validly acknowledges the latest credential matching all effective grants and its current version, as in license.registerIdentity. Queuing, sending and older receipts are insufficient. Either value is possible on a retry."
         }
       ]
     },
     {
       "name": "GetCurrentPlanResult",
       "kind": "object",
-      "description": "Effective current plan and trial claim history for the calling device, without entitlement entries.",
+      "description": "Flat display view. Without an active grant all four plan fields are explicitly null. Otherwise only expiresAt may be null.",
       "fields": [
-        {
-          "fieldId": 1,
-          "name": "planKind",
-          "type": "enum",
-          "required": true,
-          "enumValues": [
-            "NONE",
-            "FREE",
-            "TRIAL"
-          ],
-          "description": "Effective plan, preferring an active TRIAL over an active FREE plan, otherwise NONE."
-        },
         {
           "fieldId": 2,
           "name": "planCode",
@@ -12611,7 +12592,7 @@
           "required": true,
           "nullable": true,
           "maxLength": 64,
-          "description": "Current plan code; null only for NONE."
+          "description": "Non-empty plan code or null without an active grant."
         },
         {
           "fieldId": 3,
@@ -12620,7 +12601,7 @@
           "required": true,
           "nullable": true,
           "maxLength": 200,
-          "description": "Current plan display name; null only for NONE."
+          "description": "Non-empty display name or null without an active grant."
         },
         {
           "fieldId": 4,
@@ -12629,7 +12610,7 @@
           "required": true,
           "nullable": true,
           "maxLength": 32,
-          "description": "RFC 3339 UTC second-precision effective timestamp; null only for NONE."
+          "description": "RFC 3339 UTC second-precision inclusive start or null without an active grant."
         },
         {
           "fieldId": 5,
@@ -12638,14 +12619,7 @@
           "required": true,
           "nullable": true,
           "maxLength": 32,
-          "description": "RFC 3339 UTC second-precision expiration timestamp for TRIAL; null for perpetual FREE or NONE, distinguished by planKind."
-        },
-        {
-          "fieldId": 6,
-          "name": "trialClaimed",
-          "type": "bool",
-          "required": true,
-          "description": "Whether the device has ever received a trial, including expired and revoked trials."
+          "description": "RFC 3339 UTC second-precision exclusive end or null for a perpetual grant or no grant."
         },
         {
           "fieldId": 7,
@@ -12658,20 +12632,148 @@
       ]
     },
     {
-      "name": "LicensePlanSummary",
+      "name": "GetTrialStatusResult",
       "kind": "object",
-      "description": "Summary of an active plan.",
+      "description": "Trial history is independent of the display plan. All fields are required, including explicit nulls.",
       "fields": [
         {
           "fieldId": 1,
-          "name": "planKind",
+          "name": "maxClaims",
+          "type": "uint8",
+          "required": true,
+          "min": 2,
+          "max": 2
+        },
+        {
+          "fieldId": 2,
+          "name": "claimedCount",
+          "type": "uint8",
+          "required": true,
+          "min": 0,
+          "max": 2,
+          "description": "Successful trial claims including expired and revoked grants. Excludes manual and automatic grants."
+        },
+        {
+          "fieldId": 3,
+          "name": "remainingClaims",
+          "type": "uint8",
+          "required": true,
+          "min": 0,
+          "max": 2,
+          "description": "maxClaims minus claimedCount, independent of present eligibility."
+        },
+        {
+          "fieldId": 4,
+          "name": "status",
           "type": "enum",
           "required": true,
           "enumValues": [
-            "FREE",
-            "TRIAL"
+            "ACTIVE",
+            "EXHAUSTED",
+            "UNAVAILABLE",
+            "PLAN_ALREADY_ACTIVE",
+            "WORKSPACE_REQUIRED",
+            "AVAILABLE"
+          ],
+          "description": "Return the first matching status in enum order — active trial, both claims used, missing or unissuable target, active target from another source, second claim without a workspace, otherwise eligible."
+        },
+        {
+          "fieldId": 5,
+          "name": "latestTrialStatus",
+          "type": "enum",
+          "required": true,
+          "nullable": true,
+          "enumValues": [
+            "ACTIVE",
+            "EXPIRED",
+            "REVOKED"
+          ],
+          "description": "Latest successful trial by claim order or null if never claimed. Revocation overrides expiry. Never fall back."
+        },
+        {
+          "fieldId": 6,
+          "name": "trialPlan",
+          "type": "LicenseTrialPlan",
+          "required": true,
+          "nullable": true,
+          "description": "Current configured trial target or null if none, independent of the active trial."
+        },
+        {
+          "fieldId": 7,
+          "name": "activeTrial",
+          "type": "LicensePlanSummary",
+          "required": true,
+          "nullable": true,
+          "description": "Present with non-null expiry exactly when status and latestTrialStatus are both ACTIVE, otherwise null."
+        },
+        {
+          "fieldId": 8,
+          "name": "evaluatedAt",
+          "type": "string",
+          "required": true,
+          "maxLength": 32,
+          "description": "RFC 3339 UTC second-precision server evaluation timestamp for the entire result."
+        }
+      ]
+    },
+    {
+      "name": "LicenseTrialPlan",
+      "kind": "object",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "planCode",
+          "type": "string",
+          "required": true,
+          "maxLength": 64,
+          "description": "Non-empty target plan code."
+        },
+        {
+          "fieldId": 2,
+          "name": "planName",
+          "type": "string",
+          "required": true,
+          "maxLength": 200,
+          "description": "Non-empty target plan name."
+        },
+        {
+          "fieldId": 3,
+          "name": "duration",
+          "type": "LicenseTrialDuration",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "LicenseTrialDuration",
+      "kind": "object",
+      "description": "UTC calendar months and years clamp to the last day of the target month. The server's actual expiry is authoritative.",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "unit",
+          "type": "enum",
+          "required": true,
+          "enumValues": [
+            "DAY",
+            "MONTH",
+            "YEAR"
           ]
         },
+        {
+          "fieldId": 2,
+          "name": "value",
+          "type": "uint32",
+          "required": true,
+          "min": 1
+        }
+      ]
+    },
+    {
+      "name": "LicensePlanSummary",
+      "kind": "object",
+      "description": "Active grant with a non-empty code and display name.",
+      "fields": [
         {
           "fieldId": 2,
           "name": "planCode",
@@ -12692,7 +12794,7 @@
           "type": "string",
           "required": true,
           "maxLength": 32,
-          "description": "RFC 3339 UTC second-precision effective timestamp."
+          "description": "RFC 3339 UTC second-precision inclusive start."
         },
         {
           "fieldId": 5,
@@ -12701,14 +12803,14 @@
           "required": true,
           "nullable": true,
           "maxLength": 32,
-          "description": "RFC 3339 UTC second-precision expiration timestamp for TRIAL; null for perpetual FREE."
+          "description": "RFC 3339 UTC second-precision exclusive end. Null only for perpetual grants, never for activeTrial."
         }
       ]
     },
     {
-      "name": "LicensePlanSelfServiceCapabilities",
+      "name": "LicensePlanServiceCapabilities",
       "kind": "object",
-      "description": "Device-side declaration of local plan self-service support.",
+      "description": "Device-side declaration of local plan service support.",
       "fields": [
         {
           "fieldId": 1,
@@ -12728,6 +12830,13 @@
           "type": "bool",
           "required": false,
           "description": "Device supports user-initiated trial expiry reminders. Absence means unsupported."
+        },
+        {
+          "fieldId": 4,
+          "name": "supportsTrialStatusQuery",
+          "type": "bool",
+          "required": false,
+          "description": "Device supports license.getTrialStatus independently of plan display. Absence means unsupported."
         }
       ]
     },
@@ -20563,7 +20672,7 @@
     },
     {
       "name": "license.applyTrial",
-      "description": "Apply once per device lifetime for the trial plan of the device bound to the session. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only. A committed grant may have a pending credential.",
+      "description": "Apply for a trial for the session-bound device. Recheck getTrialStatus eligibility atomically. The device and workspace share two claims. Only a second new grant requires a workspace. Binding or target changes do not reset history. Concurrent or repeated requests during an active trial return ALREADY_ACTIVE without granting, extending or counting another trial, even at zero remaining claims. Commit before returning GRANTED and issue the credential asynchronously. Rejections consume no claim. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only.",
       "methodId": 6406,
       "bitOffset": 5,
       "domain": "license",
@@ -20579,7 +20688,7 @@
         "json"
       ],
       "capabilities": [
-        "license.planSelfService"
+        "license.planService"
       ],
       "events": [],
       "errors": [
@@ -20591,13 +20700,15 @@
         "LICENSE_IDENTITY_INVALID",
         "LICENSE_DEVICE_NOT_FOUND",
         "LICENSE_DEVICE_NOT_BOUND",
-        "LICENSE_TRIAL_ALREADY_USED",
-        "LICENSE_PLAN_UNAVAILABLE"
+        "LICENSE_TRIAL_EXHAUSTED",
+        "LICENSE_PLAN_UNAVAILABLE",
+        "LICENSE_PLAN_ALREADY_ACTIVE",
+        "LICENSE_ENTITLEMENT_CONFLICT"
       ]
     },
     {
       "name": "license.getCurrentPlan",
-      "description": "Query the effective plan in real time (TRIAL > FREE > NONE) and trial history for the device bound to the session, without returning entitlements. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only.",
+      "description": "Query one active display plan for the session-bound device in real time, ordered by display priority, effective time and License ID, all descending. All active grants still contribute to credential entitlements. Use license.getTrialStatus for trial information. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only.",
       "methodId": 6407,
       "bitOffset": 6,
       "domain": "license",
@@ -20613,7 +20724,7 @@
         "json"
       ],
       "capabilities": [
-        "license.planSelfService"
+        "license.planService"
       ],
       "events": [],
       "errors": [
@@ -20628,7 +20739,7 @@
     },
     {
       "name": "license.requestTrialExpiryReminder",
-      "description": "On explicit user action, request an email reminder for all active administrators with valid email addresses in the session-bound device's current workspace. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only. The cloud requires an active trial with more than zero and at most 7 days remaining by server time. Atomically queue at most one task per device, workspace and trial in a rolling 24-hour period. ACCEPTED means committed for asynchronous delivery, not delivered. ALREADY_REQUESTED queues no duplicate.",
+      "description": "On explicit user action, request an email reminder for all active administrators with valid email addresses in the session-bound device's current workspace. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only. Recheck only the latest successful trial claim. It must have started and must not be revoked. There is no remaining-time restriction, even after expiry. Never fall back to an earlier grant. Require workspace binding and a usable administrator email even for a first trial. Atomically queue at most one task per device, workspace and trial in a rolling 24-hour period. Before sending, recheck the original grant, workspace, recipients and latest claim. Cancel superseded tasks without substituting the new expiry. Each trial has its own deduplication window. ACCEPTED means committed for asynchronous delivery, not delivered. ALREADY_REQUESTED queues no duplicate.",
       "methodId": 6408,
       "bitOffset": 7,
       "domain": "license",
@@ -20644,7 +20755,7 @@
         "json"
       ],
       "capabilities": [
-        "license.planSelfService"
+        "license.planService"
       ],
       "events": [],
       "errors": [
@@ -20658,6 +20769,37 @@
         "LICENSE_DEVICE_NOT_BOUND",
         "LICENSE_TRIAL_REMINDER_NOT_ELIGIBLE",
         "LICENSE_ADMIN_EMAIL_UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "license.getTrialStatus",
+      "description": "Query trial eligibility, history, configured target and active trial for the session-bound device at one server instant. This read neither claims nor reserves a trial. Ineligibility is a successful query. The device MUST set m.dst to the cloud service Endpoint ID. Closed Empty request; validate the original JSON d.params before field filtering, accepting omission or an empty object only.",
+      "methodId": 6409,
+      "bitOffset": 8,
+      "domain": "license",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "Empty"
+      },
+      "response": {
+        "type": "GetTrialStatusResult"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "license.planService"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "INVALID_ARGUMENT",
+        "BUSY",
+        "INTERNAL_ERROR",
+        "SEC_AUTH_REQUIRED",
+        "LICENSE_IDENTITY_INVALID",
+        "LICENSE_DEVICE_NOT_FOUND"
       ]
     },
     {
@@ -25176,17 +25318,17 @@
       "status": "draft",
       "severity": "error",
       "retryable": false,
-      "message": "The platform rejected license.applyTrial or license.requestTrialExpiryReminder because the device is not bound to any workspace. Does not consume trial eligibility."
+      "message": "A workspace is required for a second new grant via license.applyTrial or for license.requestTrialExpiryReminder. No claim is consumed."
     },
     {
       "name": "LICENSE_TRIAL_ALREADY_USED",
       "code": 28678,
       "category": "vendor",
       "since": "1.0.0",
-      "status": "draft",
+      "status": "deprecated",
       "severity": "error",
       "retryable": false,
-      "message": "The platform rejected license.applyTrial because the device's lifetime trial has expired or been revoked. Used by the license business domain."
+      "message": "Historical license.applyTrial rejection retained for compatibility. New implementations never send this code. Use LICENSE_TRIAL_EXHAUSTED for exhausted claims."
     },
     {
       "name": "LICENSE_PLAN_UNAVAILABLE",
@@ -25196,7 +25338,7 @@
       "status": "draft",
       "severity": "error",
       "retryable": false,
-      "message": "The platform rejected license.applyTrial because the trial plan is uninitialized, retired, or references a retired catalog item. Does not consume trial eligibility. Used by the license business domain."
+      "message": "The license.applyTrial target is missing, uninitialized, has no entitlements, is retired or references a retired catalog item."
     },
     {
       "name": "LICENSE_TRIAL_REMINDER_NOT_ELIGIBLE",
@@ -25206,7 +25348,7 @@
       "status": "draft",
       "severity": "error",
       "retryable": false,
-      "message": "The device has no active trial expiring within the next 7 days."
+      "message": "No trial has been claimed or the latest trial has not started or was revoked. Expiry alone does not prevent license.requestTrialExpiryReminder."
     },
     {
       "name": "LICENSE_ADMIN_EMAIL_UNAVAILABLE",
@@ -25217,6 +25359,36 @@
       "severity": "error",
       "retryable": false,
       "message": "No active administrator of the device's current workspace has a usable email address for the trial expiry reminder."
+    },
+    {
+      "name": "LICENSE_TRIAL_EXHAUSTED",
+      "code": 28682,
+      "category": "vendor",
+      "since": "1.0.0",
+      "status": "draft",
+      "severity": "error",
+      "retryable": false,
+      "message": "The device has used both trial claims and has no active trial when calling license.applyTrial."
+    },
+    {
+      "name": "LICENSE_PLAN_ALREADY_ACTIVE",
+      "code": 28683,
+      "category": "vendor",
+      "since": "1.0.0",
+      "status": "draft",
+      "severity": "error",
+      "retryable": false,
+      "message": "The device already holds an active grant of the license.applyTrial target from another source."
+    },
+    {
+      "name": "LICENSE_ENTITLEMENT_CONFLICT",
+      "code": 28684,
+      "category": "vendor",
+      "since": "1.0.0",
+      "status": "draft",
+      "severity": "error",
+      "retryable": false,
+      "message": "Granting the license.applyTrial target would combine conflicting entitlements or exceed an entitlement limit."
     }
   ],
   "capabilities": [
@@ -25515,14 +25687,14 @@
       "schema": "LicenseReconciliationCapabilities"
     },
     {
-      "name": "license.planSelfService",
-      "description": "Device supports querying its effective plan and applying for a trial over AXTP without user login. User-initiated trial expiry reminders are optional.",
+      "name": "license.planService",
+      "description": "Device supports plan display and trial application without user login. Trial status queries and user-initiated expiry reminders are independent optional capabilities.",
       "capabilityId": 6404,
       "domain": "license",
       "since": "1.0.0",
       "status": "draft",
       "type": "object",
-      "schema": "LicensePlanSelfServiceCapabilities"
+      "schema": "LicensePlanServiceCapabilities"
     },
     {
       "name": "network.interface",
