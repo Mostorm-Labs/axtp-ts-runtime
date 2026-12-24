@@ -378,6 +378,26 @@ export interface AudioStreamStats {
   jitterMs?: number;
 }
 
+export interface CameraExposureMode {
+  mode: string;
+}
+
+export interface CameraExposureIso {
+  iso: number;
+}
+
+export interface CameraExposureShutter {
+  shutterDenominator: number;
+}
+
+export interface CameraExposureCompensation {
+  compensation: number;
+}
+
+export interface CameraExposureSwitch {
+  enabled: number;
+}
+
 export interface CastSourceSummary {
   name?: string;
   model?: string;

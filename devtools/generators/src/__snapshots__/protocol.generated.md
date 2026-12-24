@@ -12,6 +12,7 @@
 - [Capability Discovery](#capability-discovery)
 - [Methods](#methods)
   - [audio Methods](#audio-methods)
+  - [camera Methods](#camera-methods)
   - [cast Methods](#cast-methods)
   - [device Methods](#device-methods)
   - [firmware Methods](#firmware-methods)
@@ -45,6 +46,7 @@
 | Domain | Methods | Events |
 | ---- | ---- | ---- |
 | audio | 9 | 4 |
+| camera | 12 | 0 |
 | cast | 37 | 22 |
 | device | 5 | 1 |
 | firmware | 4 | 2 |
@@ -209,6 +211,7 @@ Generated capabilities are the feature-level switches that runtimes and devices 
 | 0x0302 | system.scriptExecution | system | draft | object | ScriptExecutionCapability | All four methods require an authenticated, encrypted, authorized AXTP-WS-CLOUD-REVERSE management session in APP_READY. Verify target, current permissions and original task scope on each operation, including duplicate creates and after rebinding. Deny unauthorized access without disclosing task data. Require local opt-in, restricted execution identity and CPU, memory, process count, runtime and output limits. Never launch if controls cannot be established or substitute a privileged identity. Install independent timeout protection before launch. On startup confirmation timeout initiate cleanup immediately. Keep the slot occupied until all task processes have stopped. Disconnect does not stop tasks. Never resume execution after restart. Deduplication lasts only while records exist. Restart can lose results. Require explicit administrator confirmation of duplicate side effects before manually rerunning with a new ID. No rollback guarantee, events or STREAM. |
 | 0x0401 | firmware.update | firmware | draft | object | FirmwareUpdateCapabilities | Device supports P0 STREAM-based firmware update sessions. |
 | 0x0501 | stream.flowControl | stream | draft | object | StreamFlowControlCapabilities | Device supports common STREAM runtime flow control, statistics, abort, and clock-report diagnostics. |
+| 0x0701 | camera.exposure | camera | draft | bool | - | Supports individual camera exposure operations. Supported methods are reported through the standard method discovery mechanism. |
 | 0x0801 | video.stream | video | draft | object | VideoStreamCapabilities | Device supports real-time video STREAM setup, close, state, source state, key frame requests, and stats events. |
 | 0x0901 | audio.algorithm | audio | stable | object | AudioAlgorithmCapability | Device supports runtime audio algorithm capability discovery, configuration, reset, and change notification. |
 | 0x0902 | audio.stream | audio | draft | object | AudioStreamCapabilities | Device supports real-time audio STREAM setup, close, state, source state, and stats events. |
@@ -250,6 +253,7 @@ The generated registry groups methods by domain. Each method keeps a stable `bit
 | Domain | Methods |
 | ---- | ---- |
 | audio | 1: audio.getAlgorithmConfig<br>2: audio.setAlgorithmConfig<br>0: audio.getAlgorithmCapabilities<br>3: audio.resetAlgorithmConfig<br>4: audio.getStreamCapabilities<br>5: audio.openStream<br>6: audio.closeStream<br>7: audio.getStreamState<br>8: audio.getStreamSourceState |
+| camera | 0: camera.getExposureMode<br>1: camera.setExposureMode<br>2: camera.getExposureIso<br>3: camera.setExposureIso<br>4: camera.getExposureShutter<br>5: camera.setExposureShutter<br>6: camera.getExposureCompensation<br>7: camera.setExposureCompensation<br>8: camera.getExposureLock<br>9: camera.setExposureLock<br>10: camera.getFacePriorityMetering<br>11: camera.setFacePriorityMetering |
 | cast | 0: cast.getSession<br>1: cast.stopSession<br>2: cast.getAirPlayName<br>3: cast.setAirPlayName<br>4: cast.getAudio<br>5: cast.setAudio<br>6: cast.setMuted<br>7: cast.getPinCodeConfig<br>8: cast.setPinCodeConfig<br>9: cast.setPinCode<br>10: cast.getWindowState<br>11: cast.setWindowState<br>12: cast.getBackendStatus<br>13: cast.restartBackend<br>14: cast.getFlowControlState<br>15: cast.setRenderFps<br>16: cast.setFlowPolicy<br>17: cast.getStatus<br>18: cast.setAudioDelay<br>19: cast.setVideoStreamParams<br>20: cast.getControlCapabilities<br>21: cast.stopPresentation<br>22: cast.setSessionAudioEnabled<br>23: cast.getControlOperation<br>24: cast.setPresentationSettings<br>25: cast.getWebCastBackendState<br>26: cast.setPresentationFocus<br>27: cast.getTouchbackState<br>28: cast.setTouchbackEnabled<br>30: cast.setTouchbackResolutionPreference<br>31: cast.getInputMode<br>32: cast.setInputMode<br>33: cast.getTouchbackMaster<br>34: cast.setTouchbackMaster<br>35: cast.getReceiverSettings<br>36: cast.setReceiverSettings<br>37: cast.restoreReceiverSettings |
 | device | 0: device.getInfo<br>1: device.getPairingCode<br>2: device.getEnrollmentState<br>3: device.setEnrollmentState<br>4: device.unenroll |
 | firmware | 0: firmware.getUpdateCapabilities<br>1: firmware.beginUpdate<br>3: firmware.getUpdateState<br>2: firmware.finishUpdate |
@@ -652,6 +656,385 @@ Type: `AudioStreamSourceState`
 | ?available | Boolean | 0x04 | Whether the source is available for openStream. | None | Omit if not used. |
 | ?activeStreamId | UInt32 | 0x05 | Active downstream stream id, if any. | None | Omit if not used. |
 | ?lastOpenRejectedReason | Enum | 0x06 | Last open rejection reason. | None | Omit if not used. |
+
+---
+
+## camera Methods
+
+### Methods in this domain
+
+- [camera.getExposureMode](#cameragetexposuremode)
+- [camera.setExposureMode](#camerasetexposuremode)
+- [camera.getExposureIso](#cameragetexposureiso)
+- [camera.setExposureIso](#camerasetexposureiso)
+- [camera.getExposureShutter](#cameragetexposureshutter)
+- [camera.setExposureShutter](#camerasetexposureshutter)
+- [camera.getExposureCompensation](#cameragetexposurecompensation)
+- [camera.setExposureCompensation](#camerasetexposurecompensation)
+- [camera.getExposureLock](#cameragetexposurelock)
+- [camera.setExposureLock](#camerasetexposurelock)
+- [camera.getFacePriorityMetering](#cameragetfaceprioritymetering)
+- [camera.setFacePriorityMetering](#camerasetfaceprioritymetering)
+
+---
+
+### camera.getExposureMode
+
+Read the device's current exposure mode. Read availability is independent of write restrictions. Return UNAVAILABLE if the implemented operation cannot currently obtain a valid device value.
+
+- Method ID: `0x070D`
+- Domain: `camera`
+- bitOffset: `0`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `camera.exposure`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `UNAVAILABLE`
+
+#### Request Fields
+
+Type: `Empty`
+
+No fields.
+
+#### Response Fields
+
+Type: `CameraExposureMode`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| mode | Enum | 0x01 | Automatic or manual exposure mode. | enum=auto/manual | N/A |
+
+---
+
+### camera.setExposureMode
+
+Set the exposure mode independently. On entry to automatic exposure the device MUST maintain mutual exclusion of exposure lock and face-priority metering. The device determines parameter values retained or restored on mode changes. Check the current state and commit this individual write atomically. A rejected write leaves exposure configuration unchanged. A same-value write may succeed when writable. Success acknowledges the committed configuration; read it back with the matching get.
+
+- Method ID: `0x070E`
+- Domain: `camera`
+- bitOffset: `1`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `camera.exposure`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `INVALID_ARGUMENT`
+
+#### Request Fields
+
+Type: `CameraExposureMode`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| mode | Enum | 0x01 | Automatic or manual exposure mode. | enum=auto/manual | N/A |
+
+#### Response Fields
+
+Type: `Empty`
+
+No fields.
+
+---
+
+### camera.getExposureIso
+
+Read the current ISO value provided by the device. Read availability is independent of write restrictions. Return UNAVAILABLE if the implemented operation cannot currently obtain a valid device value.
+
+- Method ID: `0x070F`
+- Domain: `camera`
+- bitOffset: `2`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `camera.exposure`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `UNAVAILABLE`
+
+#### Request Fields
+
+Type: `Empty`
+
+No fields.
+
+#### Response Fields
+
+Type: `CameraExposureIso`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| iso | UInt16 | 0x01 | ISO sensitivity. Valid values are exactly 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, and 3200. In-range integers outside this list are invalid. | min=100, max=3200 | N/A |
+
+---
+
+### camera.setExposureIso
+
+Set the ISO to one of the declared ISO steps. This operation is supported only in manual exposure mode. Check the current state and commit this individual write atomically. A rejected write leaves exposure configuration unchanged. A same-value write may succeed when writable. Success acknowledges the committed configuration; read it back with the matching get.
+
+- Method ID: `0x0710`
+- Domain: `camera`
+- bitOffset: `3`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `camera.exposure`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `INVALID_ARGUMENT`, `OUT_OF_RANGE`
+
+#### Request Fields
+
+Type: `CameraExposureIso`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| iso | UInt16 | 0x01 | ISO sensitivity. Valid values are exactly 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, and 3200. In-range integers outside this list are invalid. | min=100, max=3200 | N/A |
+
+#### Response Fields
+
+Type: `Empty`
+
+No fields.
+
+---
+
+### camera.getExposureShutter
+
+Read the current shutter time as the denominator of a reciprocal second. Read availability is independent of write restrictions. Return UNAVAILABLE if the implemented operation cannot currently obtain a valid device value.
+
+- Method ID: `0x0711`
+- Domain: `camera`
+- bitOffset: `4`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `camera.exposure`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `UNAVAILABLE`
+
+#### Request Fields
+
+Type: `Empty`
+
+No fields.
+
+#### Response Fields
+
+Type: `CameraExposureShutter`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| shutterDenominator | UInt16 | 0x01 | A value n means a shutter time of 1/n seconds. Valid values are exactly 30, 40, 50, 60, 80, 100, 120, 160, 200, 240, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, and 8000. In-range integers outside this list are invalid. | min=30, max=8000 | N/A |
+
+---
+
+### camera.setExposureShutter
+
+Set the shutter time to one of the declared reciprocal-second steps. This operation is supported only in manual exposure mode. Check the current state and commit this individual write atomically. A rejected write leaves exposure configuration unchanged. A same-value write may succeed when writable. Success acknowledges the committed configuration; read it back with the matching get.
+
+- Method ID: `0x0712`
+- Domain: `camera`
+- bitOffset: `5`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `camera.exposure`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `INVALID_ARGUMENT`, `OUT_OF_RANGE`
+
+#### Request Fields
+
+Type: `CameraExposureShutter`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| shutterDenominator | UInt16 | 0x01 | A value n means a shutter time of 1/n seconds. Valid values are exactly 30, 40, 50, 60, 80, 100, 120, 160, 200, 240, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, and 8000. In-range integers outside this list are invalid. | min=30, max=8000 | N/A |
+
+#### Response Fields
+
+Type: `Empty`
+
+No fields.
+
+---
+
+### camera.getExposureCompensation
+
+Read the current exposure compensation on the device's 0 through 100 scale. Read availability is independent of write restrictions. Return UNAVAILABLE if the implemented operation cannot currently obtain a valid device value.
+
+- Method ID: `0x0713`
+- Domain: `camera`
+- bitOffset: `6`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `camera.exposure`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `UNAVAILABLE`
+
+#### Request Fields
+
+Type: `Empty`
+
+No fields.
+
+#### Response Fields
+
+Type: `CameraExposureCompensation`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| compensation | UInt8 | 0x01 | Exposure compensation as an integer on the device's 0 through 100 scale. | min=0, max=100 | N/A |
+
+---
+
+### camera.setExposureCompensation
+
+Set exposure compensation in automatic exposure mode. Return INVALID_STATE while exposure lock is enabled. Face-priority metering does not prevent compensation changes. Check the current state and commit this individual write atomically. A rejected write leaves exposure configuration unchanged. A same-value write may succeed when writable. Success acknowledges the committed configuration; read it back with the matching get.
+
+- Method ID: `0x0714`
+- Domain: `camera`
+- bitOffset: `7`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `camera.exposure`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `INVALID_ARGUMENT`, `OUT_OF_RANGE`, `INVALID_STATE`
+
+#### Request Fields
+
+Type: `CameraExposureCompensation`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| compensation | UInt8 | 0x01 | Exposure compensation as an integer on the device's 0 through 100 scale. | min=0, max=100 | N/A |
+
+#### Response Fields
+
+Type: `Empty`
+
+No fields.
+
+---
+
+### camera.getExposureLock
+
+Read whether exposure lock is enabled. Read availability is independent of write restrictions. Return UNAVAILABLE if the implemented operation cannot currently obtain a valid device value.
+
+- Method ID: `0x0715`
+- Domain: `camera`
+- bitOffset: `8`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `camera.exposure`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `UNAVAILABLE`
+
+#### Request Fields
+
+Type: `Empty`
+
+No fields.
+
+#### Response Fields
+
+Type: `CameraExposureSwitch`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| enabled | UInt8 | 0x01 | 0 disables and 1 enables the exposure switch selected by the method. | min=0, max=1 | N/A |
+
+---
+
+### camera.setExposureLock
+
+Set exposure lock in automatic exposure mode. Return INVALID_STATE while face-priority metering is enabled. While exposure lock is enabled, compensation and face-priority metering writes are blocked. Check the current state and commit this individual write atomically. A rejected write leaves exposure configuration unchanged. A same-value write may succeed when writable. Success acknowledges the committed configuration; read it back with the matching get.
+
+- Method ID: `0x0716`
+- Domain: `camera`
+- bitOffset: `9`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `camera.exposure`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `INVALID_ARGUMENT`, `OUT_OF_RANGE`, `INVALID_STATE`
+
+#### Request Fields
+
+Type: `CameraExposureSwitch`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| enabled | UInt8 | 0x01 | 0 disables and 1 enables the exposure switch selected by the method. | min=0, max=1 | N/A |
+
+#### Response Fields
+
+Type: `Empty`
+
+No fields.
+
+---
+
+### camera.getFacePriorityMetering
+
+Read whether face-priority metering is enabled. Read availability is independent of write restrictions. Return UNAVAILABLE if the implemented operation cannot currently obtain a valid device value.
+
+- Method ID: `0x0717`
+- Domain: `camera`
+- bitOffset: `10`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `camera.exposure`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `UNAVAILABLE`
+
+#### Request Fields
+
+Type: `Empty`
+
+No fields.
+
+#### Response Fields
+
+Type: `CameraExposureSwitch`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| enabled | UInt8 | 0x01 | 0 disables and 1 enables the exposure switch selected by the method. | min=0, max=1 | N/A |
+
+---
+
+### camera.setFacePriorityMetering
+
+Set face-priority metering in automatic exposure mode. Return INVALID_STATE while exposure lock is enabled. While face-priority metering is enabled, exposure lock writes are blocked and compensation remains writable. Check the current state and commit this individual write atomically. A rejected write leaves exposure configuration unchanged. A same-value write may succeed when writable. Success acknowledges the committed configuration; read it back with the matching get.
+
+- Method ID: `0x0718`
+- Domain: `camera`
+- bitOffset: `11`
+- Status: `draft`
+- Added in v1.0.0
+- Encodings: `json`
+- Required Capabilities: `camera.exposure`
+- Possible Events: `None`
+- Possible Errors: `SUCCESS`, `NOT_SUPPORTED`, `INVALID_ARGUMENT`, `OUT_OF_RANGE`, `INVALID_STATE`
+
+#### Request Fields
+
+Type: `CameraExposureSwitch`
+
+| Name | Type | Field ID | Description | Value Restrictions | ?Default Behavior |
+| ---- | :---: | :---: | ---- | :---: | ---- |
+| enabled | UInt8 | 0x01 | 0 disables and 1 enables the exposure switch selected by the method. | min=0, max=1 | N/A |
+
+#### Response Fields
+
+Type: `Empty`
+
+No fields.
 
 ---
 

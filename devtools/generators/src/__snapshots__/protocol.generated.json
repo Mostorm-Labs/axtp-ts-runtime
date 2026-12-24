@@ -2413,6 +2413,83 @@
       ]
     },
     {
+      "name": "CameraExposureMode",
+      "kind": "object",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "mode",
+          "type": "enum",
+          "required": true,
+          "enumValues": [
+            "auto",
+            "manual"
+          ],
+          "description": "Automatic or manual exposure mode."
+        }
+      ]
+    },
+    {
+      "name": "CameraExposureIso",
+      "kind": "object",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "iso",
+          "type": "uint16",
+          "required": true,
+          "min": 100,
+          "max": 3200,
+          "description": "ISO sensitivity. Valid values are exactly 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, and 3200. In-range integers outside this list are invalid."
+        }
+      ]
+    },
+    {
+      "name": "CameraExposureShutter",
+      "kind": "object",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "shutterDenominator",
+          "type": "uint16",
+          "required": true,
+          "min": 30,
+          "max": 8000,
+          "description": "A value n means a shutter time of 1/n seconds. Valid values are exactly 30, 40, 50, 60, 80, 100, 120, 160, 200, 240, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, and 8000. In-range integers outside this list are invalid."
+        }
+      ]
+    },
+    {
+      "name": "CameraExposureCompensation",
+      "kind": "object",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "compensation",
+          "type": "uint8",
+          "required": true,
+          "min": 0,
+          "max": 100,
+          "description": "Exposure compensation as an integer on the device's 0 through 100 scale."
+        }
+      ]
+    },
+    {
+      "name": "CameraExposureSwitch",
+      "kind": "object",
+      "fields": [
+        {
+          "fieldId": 1,
+          "name": "enabled",
+          "type": "uint8",
+          "required": true,
+          "min": 0,
+          "max": 1,
+          "description": "0 disables and 1 enables the exposure switch selected by the method."
+        }
+      ]
+    },
+    {
       "name": "CastSourceSummary",
       "kind": "object",
       "description": "Summary of a cast source device or local AXTP sender.",
@@ -18530,6 +18607,338 @@
       ]
     },
     {
+      "name": "camera.getExposureMode",
+      "description": "Read the device's current exposure mode. Read availability is independent of write restrictions. Return UNAVAILABLE if the implemented operation cannot currently obtain a valid device value.",
+      "methodId": 1805,
+      "bitOffset": 0,
+      "domain": "camera",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "Empty"
+      },
+      "response": {
+        "type": "CameraExposureMode"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "camera.exposure"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "camera.setExposureMode",
+      "description": "Set the exposure mode independently. On entry to automatic exposure the device MUST maintain mutual exclusion of exposure lock and face-priority metering. The device determines parameter values retained or restored on mode changes. Check the current state and commit this individual write atomically. A rejected write leaves exposure configuration unchanged. A same-value write may succeed when writable. Success acknowledges the committed configuration; read it back with the matching get.",
+      "methodId": 1806,
+      "bitOffset": 1,
+      "domain": "camera",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "CameraExposureMode"
+      },
+      "response": {
+        "type": "Empty"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "camera.exposure"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "INVALID_ARGUMENT"
+      ]
+    },
+    {
+      "name": "camera.getExposureIso",
+      "description": "Read the current ISO value provided by the device. Read availability is independent of write restrictions. Return UNAVAILABLE if the implemented operation cannot currently obtain a valid device value.",
+      "methodId": 1807,
+      "bitOffset": 2,
+      "domain": "camera",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "Empty"
+      },
+      "response": {
+        "type": "CameraExposureIso"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "camera.exposure"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "camera.setExposureIso",
+      "description": "Set the ISO to one of the declared ISO steps. This operation is supported only in manual exposure mode. Check the current state and commit this individual write atomically. A rejected write leaves exposure configuration unchanged. A same-value write may succeed when writable. Success acknowledges the committed configuration; read it back with the matching get.",
+      "methodId": 1808,
+      "bitOffset": 3,
+      "domain": "camera",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "CameraExposureIso"
+      },
+      "response": {
+        "type": "Empty"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "camera.exposure"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "INVALID_ARGUMENT",
+        "OUT_OF_RANGE"
+      ]
+    },
+    {
+      "name": "camera.getExposureShutter",
+      "description": "Read the current shutter time as the denominator of a reciprocal second. Read availability is independent of write restrictions. Return UNAVAILABLE if the implemented operation cannot currently obtain a valid device value.",
+      "methodId": 1809,
+      "bitOffset": 4,
+      "domain": "camera",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "Empty"
+      },
+      "response": {
+        "type": "CameraExposureShutter"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "camera.exposure"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "camera.setExposureShutter",
+      "description": "Set the shutter time to one of the declared reciprocal-second steps. This operation is supported only in manual exposure mode. Check the current state and commit this individual write atomically. A rejected write leaves exposure configuration unchanged. A same-value write may succeed when writable. Success acknowledges the committed configuration; read it back with the matching get.",
+      "methodId": 1810,
+      "bitOffset": 5,
+      "domain": "camera",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "CameraExposureShutter"
+      },
+      "response": {
+        "type": "Empty"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "camera.exposure"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "INVALID_ARGUMENT",
+        "OUT_OF_RANGE"
+      ]
+    },
+    {
+      "name": "camera.getExposureCompensation",
+      "description": "Read the current exposure compensation on the device's 0 through 100 scale. Read availability is independent of write restrictions. Return UNAVAILABLE if the implemented operation cannot currently obtain a valid device value.",
+      "methodId": 1811,
+      "bitOffset": 6,
+      "domain": "camera",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "Empty"
+      },
+      "response": {
+        "type": "CameraExposureCompensation"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "camera.exposure"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "camera.setExposureCompensation",
+      "description": "Set exposure compensation in automatic exposure mode. Return INVALID_STATE while exposure lock is enabled. Face-priority metering does not prevent compensation changes. Check the current state and commit this individual write atomically. A rejected write leaves exposure configuration unchanged. A same-value write may succeed when writable. Success acknowledges the committed configuration; read it back with the matching get.",
+      "methodId": 1812,
+      "bitOffset": 7,
+      "domain": "camera",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "CameraExposureCompensation"
+      },
+      "response": {
+        "type": "Empty"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "camera.exposure"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "INVALID_ARGUMENT",
+        "OUT_OF_RANGE",
+        "INVALID_STATE"
+      ]
+    },
+    {
+      "name": "camera.getExposureLock",
+      "description": "Read whether exposure lock is enabled. Read availability is independent of write restrictions. Return UNAVAILABLE if the implemented operation cannot currently obtain a valid device value.",
+      "methodId": 1813,
+      "bitOffset": 8,
+      "domain": "camera",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "Empty"
+      },
+      "response": {
+        "type": "CameraExposureSwitch"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "camera.exposure"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "camera.setExposureLock",
+      "description": "Set exposure lock in automatic exposure mode. Return INVALID_STATE while face-priority metering is enabled. While exposure lock is enabled, compensation and face-priority metering writes are blocked. Check the current state and commit this individual write atomically. A rejected write leaves exposure configuration unchanged. A same-value write may succeed when writable. Success acknowledges the committed configuration; read it back with the matching get.",
+      "methodId": 1814,
+      "bitOffset": 9,
+      "domain": "camera",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "CameraExposureSwitch"
+      },
+      "response": {
+        "type": "Empty"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "camera.exposure"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "INVALID_ARGUMENT",
+        "OUT_OF_RANGE",
+        "INVALID_STATE"
+      ]
+    },
+    {
+      "name": "camera.getFacePriorityMetering",
+      "description": "Read whether face-priority metering is enabled. Read availability is independent of write restrictions. Return UNAVAILABLE if the implemented operation cannot currently obtain a valid device value.",
+      "methodId": 1815,
+      "bitOffset": 10,
+      "domain": "camera",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "Empty"
+      },
+      "response": {
+        "type": "CameraExposureSwitch"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "camera.exposure"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "UNAVAILABLE"
+      ]
+    },
+    {
+      "name": "camera.setFacePriorityMetering",
+      "description": "Set face-priority metering in automatic exposure mode. Return INVALID_STATE while exposure lock is enabled. While face-priority metering is enabled, exposure lock writes are blocked and compensation remains writable. Check the current state and commit this individual write atomically. A rejected write leaves exposure configuration unchanged. A same-value write may succeed when writable. Success acknowledges the committed configuration; read it back with the matching get.",
+      "methodId": 1816,
+      "bitOffset": 11,
+      "domain": "camera",
+      "since": "1.0.0",
+      "status": "draft",
+      "request": {
+        "type": "CameraExposureSwitch"
+      },
+      "response": {
+        "type": "Empty"
+      },
+      "encodings": [
+        "json"
+      ],
+      "capabilities": [
+        "camera.exposure"
+      ],
+      "events": [],
+      "errors": [
+        "SUCCESS",
+        "NOT_SUPPORTED",
+        "INVALID_ARGUMENT",
+        "OUT_OF_RANGE",
+        "INVALID_STATE"
+      ]
+    },
+    {
       "name": "cast.getSession",
       "description": "Return the current cast receiver phase and active session summary.",
       "methodId": 5633,
@@ -24866,6 +25275,15 @@
       "status": "draft",
       "type": "object",
       "schema": "AudioStreamCapabilities"
+    },
+    {
+      "name": "camera.exposure",
+      "description": "Supports individual camera exposure operations. Supported methods are reported through the standard method discovery mechanism.",
+      "capabilityId": 1793,
+      "domain": "camera",
+      "since": "1.0.0",
+      "status": "draft",
+      "type": "bool"
     },
     {
       "name": "cast.session",
