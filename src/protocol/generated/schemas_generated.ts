@@ -1960,32 +1960,51 @@ export interface LicenseReconciliationCapabilities {
 
 export interface ApplyTrialResult {
   outcome: string;
-  plan: LicensePlanSummary;
   credentialPending: boolean;
 }
 
 export interface GetCurrentPlanResult {
-  planKind: string;
   planCode: string | null;
   planName: string | null;
   effectiveAt: string | null;
   expiresAt: string | null;
-  trialClaimed: boolean;
   evaluatedAt: string;
 }
 
+export interface GetTrialStatusResult {
+  maxClaims: number;
+  claimedCount: number;
+  remainingClaims: number;
+  status: string;
+  latestTrialStatus: string | null;
+  trialPlan: LicenseTrialPlan | null;
+  activeTrial: LicensePlanSummary | null;
+  evaluatedAt: string;
+}
+
+export interface LicenseTrialPlan {
+  planCode: string;
+  planName: string;
+  duration: LicenseTrialDuration;
+}
+
+export interface LicenseTrialDuration {
+  unit: string;
+  value: number;
+}
+
 export interface LicensePlanSummary {
-  planKind: string;
   planCode: string;
   planName: string;
   effectiveAt: string;
   expiresAt: string | null;
 }
 
-export interface LicensePlanSelfServiceCapabilities {
+export interface LicensePlanServiceCapabilities {
   supportsPlanQuery: boolean;
   supportsTrialApplication: boolean;
   supportsTrialExpiryReminder?: boolean;
+  supportsTrialStatusQuery?: boolean;
 }
 
 export interface NetworkGetInterfacesParams {
